@@ -1,0 +1,34 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { exportClip } = require('../clips.cjs');
+
+test('exports a real MP4 clip with Unicode paths and preserves existing files on failure', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), '片刻 clip '));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const video = path.join(dir, '源 视频.mp4'), output = path.join(dir, '片段 output.mp4');
+  const generated = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=64x64:r=10:d=3', '-pix_fmt', 'yuv420p', '-y', video]);
+  assert.equal(generated.status, 0, String(generated.stderr || generated.error));
+  const source = await fs.readFile(video);
+  assert.equal(await exportClip(video, 0.5, 1.5, output), output);
+  const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type', '-of', 'json', output], { encoding: 'utf8' });
+  assert.equal(probe.status, 0, probe.stderr);
+  const info = JSON.parse(probe.stdout);
+  assert.ok(info.streams.some(s => s.codec_type === 'video'));
+  assert.ok(Math.abs(Number(info.format.duration) - 1) < 0.2);
+  const saved = await fs.readFile(output);
+  await assert.rejects(exportClip(video, 2, 4, output), /超出/);
+  assert.deepEqual(await fs.readFile(output), saved);
+  await fs.writeFile(path.join(dir, '坏.mp4'), 'invalid');
+  await assert.rejects(exportClip(path.join(dir, '坏.mp4'), 0, 1, output), /无法读取视频/);
+  assert.deepEqual(await fs.readFile(output), saved);
+  await assert.rejects(exportClip(video, 0, 1, video), /不能与源视频相同/);
+  assert.deepEqual(await fs.readFile(video), source);
+  for (const [start, end] of [[-1, 1], [1, 1], [2, 1], [NaN, 1], [0, Infinity]]) await assert.rejects(exportClip(video, start, end, output), /起止时间无效/);
+  await assert.rejects(exportClip(path.join(dir, 'missing.mp4'), 0, 1, output), /找不到/);
+  await assert.rejects(exportClip(video, 0, 1, path.join(dir, 'wrong.avi')), /MP4/);
+  assert.equal((await fs.readdir(dir)).filter(name => name.startsWith('.pianke-clip-')).length, 0);
+});

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>闪念录音</title>
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; font-family: "Microsoft YaHei", system-ui, sans-serif; background: #fff; color: #0f172a; }
+    .bar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #e9eaf0; -webkit-app-region: drag; }
+    .bar h1 { margin: 0; font-size: 13px; flex: 1; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #cbd5e1; }
+    .dot.live { background: #ec4899; animation: pulse 1s infinite; }
+    @keyframes pulse { 50% { opacity: .35; } }
+    main { padding: 14px; display: grid; gap: 10px; }
+    #timer { font-size: 26px; font-variant-numeric: tabular-nums; text-align: center; }
+    button { height: 38px; border-radius: 999px; border: 1px solid #e9eaf0; background: #fff; font-size: 13px; cursor: pointer; }
+    #toggle { background: #ec4899; border-color: #ec4899; color: #fff; font-weight: 600; }
+    #toggle.stop { background: #fff; color: #db2777; }
+    #status { margin: 0; font-size: 11.5px; color: #94a3b8; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="bar"><span id="dot" class="dot"></span><h1>闪念录音</h1><span style="font-size:11px;color:#94a3b8">Esc 关闭</span></div>
+  <main>
+    <div id="timer">00:00</div>
+    <button id="toggle" type="button">开始录音</button>
+    <p id="status">说完按停止，会落到当前项目的时间笔记里。</p>
+  </main>
+  <script src="capture.js"></script>
+</body>
+</html>

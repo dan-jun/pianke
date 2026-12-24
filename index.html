@@ -1,0 +1,1360 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' pianke-media: data:; media-src 'self' pianke-media:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>片刻</title>
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="vendor/jsmind/jsmind.css">
+  <link rel="stylesheet" href="styles.css">
+  <script src="bridge.js" defer></script>
+  <script src="vendor/katex/katex.min.js" defer></script>
+  <!-- 导图引擎：regenerator 必须排在建了 async 的 mind-elixir 前面 -->
+  <script src="vendor/mind-elixir/regenerator.js" defer></script>
+  <script src="vendor/mind-elixir/mind-elixir.js" defer></script>
+  <script src="vendor/jsmind/jsmind.js" defer></script>
+  <script src="note-render.js" defer></script>
+  <script src="router.js" defer></script>
+  <script src="cue-index.js" defer></script>
+  <script src="ui/dom-helpers.js" defer></script>
+  <script src="ui/right-panel.js" defer></script>
+  <script src="ui/settings-view.js" defer></script>
+  <script src="ui/studio-view.js" defer></script>
+  <script src="renderer.js" defer></script>
+</head>
+<body>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M5 15V8a3 3 0 0 1 3-3h7M19 9v7a3 3 0 0 1-3 3H9"/><path d="m10 9 5 3-5 3Z" fill="currentColor" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14m10-14v14M3 12h4m10 0h4"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7Z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14" stroke-width="3"/></symbol>
+    <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a1 1 0 0 1 1-1h9"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v10m-4-4 4 4 4-4M5 17v2a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 11l8-4M8 13l8 4"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m14 6 4 4M5 19l4-.8 10-10-4-4-10 10L5 19Z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+    <symbol id="i-follow" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="1" fill="currentColor"/></symbol>
+    <symbol id="i-mark" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-3-5 3Z"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6h14M5 10h14M5 14h10M5 18h7"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 3c0 5-2 7-7 7 5 0 7 2 7 7 0-5 2-7 7-7-5 0-7-2-7-7Zm7 11c0 2.5-1.5 4-4 4 2.5 0 4 1.5 4 4 0-2.5 1.5-4 4-4-2.5 0-4-1.5-4-4Z"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M5 9h3l4-4v14l-4-4H5Zm10-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="i-muted" viewBox="0 0 24 24"><path d="M5 9h3l4-4v14l-4-4H5Zm10 1 5 5m0-5-5 5"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 4v16M15 4v16" stroke="currentColor" stroke-width="1.4" opacity=".45"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="7" height="6" rx="1.4"/><rect x="13.5" y="4.5" width="7" height="6" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="6" rx="1.4"/><rect x="13.5" y="13.5" width="7" height="6" rx="1.4"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9 5H5v4m10-4h4v4M5 15v4h4m10-4v4h-4"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 11v5m0-8v.1"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M13 5h6v6m0-6-8 8m6 1v5H5V7h5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.5-1.5"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><rect x="3" y="6" width="8" height="12" rx="1.5"/><rect x="13" y="6" width="8" height="12" rx="1.5"/><path d="M11 12h2"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="brand"><button id="mobile-rail-toggle" class="mobile-only icon-button" type="button" aria-label="打开项目与工具" aria-expanded="false"><svg class="icon"><use href="#i-menu"></use></svg></button><span class="brand-mark"><svg class="icon"><use href="#i-logo"></use></svg></span><span>片刻</span></div>
+    <div class="topbar-center">
+      <div class="toolbar">
+        <button id="top-new" class="tool-pill" type="button"><svg class="icon"><use href="#i-plus"></use></svg>新总结</button>
+        <button id="top-search" class="tool-ghost" type="button"><svg class="icon"><use href="#i-search"></use></svg>搜索</button>
+      </div>
+      <div class="breadcrumb"><svg class="icon"><use href="#i-folder"></use></svg><span>本地工作区</span><svg class="icon breadcrumb-arrow"><use href="#i-chevron"></use></svg><span id="breadcrumb-project"></span></div>
+    </div>
+    <p id="save-state" class="save-state" role="status"><svg class="icon"><use href="#i-check"></use></svg><span>正在加载</span></p>
+  </header>
+
+  <nav class="tab-strip" aria-label="打开的项目">
+    <div id="tab-list" class="tab-list"></div>
+    <button id="tab-add" class="tab-add" type="button" title="导入新素材" aria-label="导入新素材"><svg class="icon"><use href="#i-plus"></use></svg></button>
+  </nav>
+
+  <div class="shell">
+    <aside class="project-sidebar" aria-label="项目">
+      <div class="rail-top">
+        <div class="rail-top-row">
+          <button id="new-project" class="rail-pill" type="button" title="新建项目" aria-label="新建项目"><svg class="icon"><use href="#i-plus"></use></svg><span>新建项目</span></button>
+          <button id="new-open" class="rail-pill rail-pill-secondary" type="button" data-route="new" title="链接 / 网盘 / 播客导入"><svg class="icon"><use href="#i-import"></use></svg><span>导入</span></button>
+        </div>
+        <label class="project-search"><span class="visually-hidden">搜索项目</span><input id="project-search" type="search" placeholder="搜索项目或标签…"></label>
+      </div>
+      <div class="rail-nav-grid" aria-label="视图切换">
+        <button id="home-open" class="rail-row" type="button" data-route="home"><svg class="icon"><use href="#i-spark"></use></svg><span>概览</span></button>
+        <button id="library-open" class="rail-row" type="button" data-route="library"><svg class="icon"><use href="#i-film"></use></svg><span>内容库</span></button>
+        <button id="search-open" class="rail-row" type="button" data-route="search"><svg class="icon"><use href="#i-search"></use></svg><span>搜索</span></button>
+        <button id="feed-open" class="rail-row" type="button" data-route="feed"><svg class="icon"><use href="#i-chevron"></use></svg><span>动态</span></button>
+        <button id="channels-open" class="rail-row" type="button" data-route="channels"><svg class="icon"><use href="#i-follow"></use></svg><span>订阅</span></button>
+        <button id="jobs-open" class="rail-row" type="button" data-route="history"><svg class="icon"><use href="#i-clock"></use></svg><span>记录</span></button>
+      </div>
+      <section class="rail-library-panel" aria-label="项目与合集">
+        <div class="rail-group-head"><span>知 · 资源库</span><small id="rail-project-count">0</small></div>
+        <div class="rail-status-tabs" role="group" aria-label="项目状态筛选">
+          <button id="project-filter-all" class="rail-status-tab" type="button" aria-pressed="true" data-status-filter="all">全部</button>
+          <button id="project-filter-subtitled" class="rail-status-tab" type="button" aria-pressed="false" data-status-filter="subtitled">有字幕</button>
+          <button id="project-filter-pending" class="rail-status-tab" type="button" aria-pressed="false" data-status-filter="pending">待转写</button>
+        </div>
+        <div id="rail-collections" class="rail-collections" aria-label="合集"></div>
+        <button id="rail-expand" class="rail-row rail-expand" type="button" hidden><svg class="icon"><use href="#i-down"></use></svg><span>展开合集</span></button>
+        <div class="collection-toolbar">
+          <select id="collection-filter" aria-label="筛选合集"><option value="">全部项目</option></select>
+          <button id="collection-create" class="icon-button" type="button" title="新建合集" aria-label="新建合集">+</button>
+          <button id="collection-manage" class="icon-button" type="button" title="管理合集" aria-label="管理合集">⋯</button>
+        </div>
+        <nav id="projects" class="projects" aria-label="项目列表"></nav>
+      </section>
+      <div class="rail-group-head rail-tools-head"><span>创作与工具</span><small>17</small></div>
+      <div class="rail-tools-grid" aria-label="工具箱">
+        <button id="batch-import" class="rail-row" type="button"><svg class="icon"><use href="#i-plus"></use></svg><span>批量导入</span></button>
+        <button id="batch-summary" class="rail-row" type="button" data-route="batch"><svg class="icon"><use href="#i-spark"></use></svg><span>批量总结</span></button>
+        <button id="web-open" class="rail-row" type="button" data-route="webpage"><svg class="icon"><use href="#i-link"></use></svg><span>网页总结</span></button>
+        <button id="write-open" class="rail-row" type="button" data-route="polish"><svg class="icon"><use href="#i-edit"></use></svg><span>文字润色</span></button>
+        <button id="studio-open" class="rail-row" type="button" data-route="studio"><svg class="icon"><use href="#i-text"></use></svg><span>字幕工作室</span></button>
+        <button id="capture-open" class="rail-row" type="button" title="快捷键 Ctrl+Shift+Space"><svg class="icon"><use href="#i-volume"></use></svg><span>闪念录音</span></button>
+        <button id="story-open" class="rail-row" type="button" data-route="photostory"><svg class="icon"><use href="#i-film"></use></svg><span>照片故事</span></button>
+        <button id="merge-open" class="rail-row" type="button"><svg class="icon"><use href="#i-clip"></use></svg><span>合并视频</span></button>
+        <button id="record-open" class="rail-row" type="button" data-route="record"><svg class="icon"><use href="#i-volume"></use></svg><span>录音录屏</span></button>
+        <button id="folder-open" class="rail-row" type="button" data-route="folder"><svg class="icon"><use href="#i-folder"></use></svg><span>目录监控</span></button>
+        <button id="collection-open" class="rail-row" type="button" data-route="collections"><svg class="icon"><use href="#i-folder"></use></svg><span>合集管理</span></button>
+        <button id="tag-open" class="rail-row" type="button" data-route="tags"><svg class="icon"><use href="#i-mark"></use></svg><span>标签管理</span></button>
+        <button id="artifact-open" class="rail-row" type="button" data-route="outputs"><svg class="icon"><use href="#i-export"></use></svg><span>产出物库</span></button>
+        <button id="market-open" class="rail-row" type="button" data-route="market"><svg class="icon"><use href="#i-spark"></use></svg><span>提示词</span></button>
+        <button id="usage-open" class="rail-row" type="button" data-route="usage"><svg class="icon"><use href="#i-clock"></use></svg><span>用量</span></button>
+        <button id="integration-open" class="rail-row" type="button" data-route="integration"><svg class="icon"><use href="#i-info"></use></svg><span>环境自检</span></button>
+        <button id="settings-open" class="rail-row rail-tool-span" type="button" data-route="settings"><svg class="icon"><use href="#i-layout"></use></svg><span>模型、网盘与系统设置</span></button>
+      </div>
+      <button id="demo-project" class="demo-project" type="button"><span class="demo-icon"><svg class="icon"><use href="#i-play"></use></svg></span><span>打开内置示例</span><svg class="icon demo-arrow"><use href="#i-chevron"></use></svg></button>
+      <div class="rail-footer">
+        <p id="rail-status">本机模式 · 未连接云端</p>
+        <p class="rail-version">片刻 0.1.0</p>
+      </div>
+    </aside>
+
+    <main class="workspace" aria-label="项目工作区">
+      <div id="page-host" class="page-host">
+        <div id="page-content" class="page" data-page="content">
+      <div id="local-model-offer" class="local-model-offer panel-hint" hidden></div>
+      <div id="workspace-empty" class="workspace-empty" hidden>
+        <span class="empty-icon"><svg class="icon"><use href="#i-film"></use></svg></span>
+        <h1>开始一个项目</h1>
+        <p>粘贴视频或音频链接，或者导入本机的视频、音频和 SRT / VTT 字幕。</p>
+        <form id="hero-import" class="hero-import">
+          <input id="hero-url" type="text" inputmode="url" placeholder="粘贴视频或小宇宙播客链接（支持多个链接批量导入），例如 https://www.bilibili.com/video/BV…" autocomplete="off">
+          <button class="button primary" type="submit">开始总结</button>
+        </form>
+        <label class="online-subs-toggle"><input id="hero-subtitles-only" type="checkbox"> 仅导入字幕（极速，可稍后按需下载视频）</label>
+        <button id="empty-import" class="button secondary" type="button"><svg class="icon"><use href="#i-plus"></use></svg>导入本地文件</button>
+      </div>
+      <div id="project-workspace" class="project-workspace" hidden>
+        <div class="project-header">
+          <div class="project-heading">
+            <div class="title-line"><h1 id="project-title"></h1><button id="rename-project" class="icon-button rename-button" type="button" title="重命名项目" aria-label="重命名项目"><svg class="icon"><use href="#i-edit"></use></svg></button></div>
+            <p id="project-meta" class="project-meta"></p>
+            <p id="project-tags" class="project-meta"></p>
+          </div>
+          <div class="project-actions">
+            <button id="import-online" class="button secondary" type="button">链接导入</button>
+            <button id="import-project" class="button secondary" type="button"><svg class="icon"><use href="#i-import"></use></svg>导入</button>
+            <button id="remove-project" class="button secondary" type="button">删除项目</button>
+            <button id="edit-tags" class="button secondary" type="button">标签</button>
+            <button id="assign-collections" class="button secondary" type="button">加入合集</button>
+            <details id="export-menu" class="export-menu">
+              <summary class="button secondary"><svg class="icon"><use href="#i-export"></use></svg>导出<svg class="icon small-chevron"><use href="#i-down"></use></svg></summary>
+              <div class="export-options">
+                <button id="export-srt" type="button">字幕 <span>.srt</span></button>
+                <button id="export-vtt" type="button">字幕 <span>.vtt</span></button>
+                <button id="export-txt" type="button">字幕 <span>.txt</span></button>
+                <button id="export-translated" type="button">译文字幕 <span>.srt</span></button>
+                <button id="export-bilingual" type="button">双语字幕 <span>.srt</span></button>
+                <button id="export-cards" type="button">学习卡 <span>.csv</span></button>
+                <button id="export-md" type="button">笔记与问答 <span>.md</span></button>
+                <button id="export-compose" type="button">导出内容… <span>自选组合</span></button>
+                <button id="export-clip" type="button">视频片段 <span>.mp4</span></button>
+                <button id="export-audio" type="button">只要声音 <span>.m4a</span></button>
+                <button id="export-burn" type="button">烧录字幕视频 <span>.mp4</span></button>
+                <button id="export-courseware" type="button">课件（截图+备注） <span>.html</span></button>
+                <button id="export-vault" type="button">写入笔记库 <span>.md</span></button>
+                <button id="export-images" type="button">生成配图 <span>.png</span></button>
+                <button id="export-xhs" type="button">小红书图文卡片 <span>.html</span></button>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <section id="player" class="player" aria-label="媒体播放器">
+          <div class="media-stage">
+            <video id="media" preload="auto" playsinline></video>
+            <div id="subtitle-overlay" class="subtitle-overlay" aria-live="polite" hidden></div>
+            <div id="media-placeholder" class="media-placeholder">
+              <span class="media-placeholder-icon"><svg class="icon"><use href="#i-film"></use></svg></span>
+              <strong id="media-placeholder-title">暂无媒体</strong>
+              <span id="media-placeholder-hint">此项目没有媒体。已有字幕和笔记仍可使用。</span>
+              <div id="media-placeholder-actions" class="media-placeholder-actions" hidden>
+                <button id="media-go-subtitles" type="button">查看字幕</button>
+                <button id="media-download-source" type="button" hidden>下载原视频</button>
+                <button id="media-reimport" type="button">重新导入为新项目</button>
+              </div>
+            </div>
+            <button id="stage-play" class="stage-play" type="button" title="播放" aria-label="播放"><svg class="icon"><use href="#i-play"></use></svg></button>
+          </div>
+          <div class="player-controls">
+            <button id="play-toggle" class="player-button" type="button" title="播放" aria-label="播放"><svg class="icon"><use href="#i-play"></use></svg></button>
+            <button id="vision-translate" class="player-button" type="button" title="把画面里的英文翻译成中文" aria-label="翻译画面">译</button>
+            <span id="media-time" class="media-time">00:00 <span>/ 00:00</span></span>
+            <button id="save-frame" class="player-button" type="button" title="保存当前画面">截图</button>
+            <input id="media-position" class="media-position" type="range" min="0" max="1" value="0" step="0.01" aria-label="播放进度">
+            <button id="volume-toggle" class="player-button" type="button" title="静音" aria-label="静音"><svg class="icon"><use href="#i-volume"></use></svg></button>
+            <label class="rate-label"><span class="visually-hidden">播放速度</span><select id="media-rate" title="播放速度"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+            <button id="immersive" class="player-button" type="button" title="沉浸布局（隐藏两侧）" aria-label="沉浸布局"><svg class="icon"><use href="#i-layout"></use></svg></button>
+            <details id="layout-menu" class="layout-menu">
+              <summary class="player-button" title="多面板布局" aria-label="多面板布局"><svg class="icon"><use href="#i-grid"></use></svg></summary>
+              <div class="layout-options">
+                <strong>面板布局</strong>
+                <label><input id="layout-sidebar" type="checkbox" checked> 左侧项目栏</label>
+                <label><input id="layout-assistant" type="checkbox" checked> 右侧助手栏</label>
+                <label><input id="layout-header" type="checkbox" checked> 顶部操作条</label>
+                <p class="layout-hint">改完自动记住，下次打开还是这个布局。</p>
+                <button id="layout-reset" type="button">恢复默认布局</button>
+              </div>
+            </details>
+            <button id="fullscreen" class="player-button" type="button" title="全屏" aria-label="全屏"><svg class="icon"><use href="#i-expand"></use></svg></button>
+          </div>
+        </section>
+          <div id="vision-line" class="vision-line" hidden></div>
+
+        <section class="transcript personal-notes" aria-labelledby="personal-notes-heading">
+          <div class="transcript-top">
+            <div class="center-tabs" role="tablist" aria-label="高光与笔记">
+              <button id="qa-tab" type="button" role="tab" aria-selected="false" aria-controls="chat-panel">AI 对话</button>
+              <button id="tab-highlights" type="button" role="tab" aria-selected="true" aria-controls="highlights-panel">高光笔记</button>
+              <button id="tab-annotations" type="button" role="tab" aria-selected="false" aria-controls="annotations-panel" tabindex="-1">时间笔记</button>
+            </div>
+            <button id="add-annotation" class="text-button" type="button" hidden>在当前时间记笔记</button>
+            <div class="center-tools">
+  <button id="model-state" class="model-state" type="button" disabled>正在加载</button>
+  <select id="run-model" class="model-picker" aria-label="本次使用的模型"></select>
+  <button id="model-settings" class="text-button" type="button">设置</button>
+            </div>
+          </div>
+          <div id="highlights-panel" role="tabpanel" aria-labelledby="tab-highlights">
+            <div id="highlights" class="annotation-list"></div>
+          </div>
+          <div id="annotations-panel" role="tabpanel" aria-labelledby="tab-annotations" hidden>
+            <h2 id="personal-notes-heading" class="visually-hidden">时间笔记</h2>
+            <div id="annotations" class="annotation-list"></div>
+          </div>
+          <div id="chat-panel" role="tabpanel" aria-labelledby="qa-tab" hidden>
+        <section id="qa-panel" class="assistant-content" role="tabpanel" aria-labelledby="qa-tab">
+          <form id="qa-form" class="assistant-form">
+            <div class="field-heading"><label for="qa-question">提问</label></div>
+            <textarea id="qa-question" rows="3" maxlength="8000" spellcheck="false" placeholder="这段视频里提到了哪些方法？" required></textarea>
+            <label class="frame-question"><input id="use-frame" type="checkbox"> 结合当前画面提问</label>
+            <div class="tool-chips">
+              <button id="agent-mode" class="tool-chip" type="button" aria-pressed="false"><span class="tool-chip-dot"></span>Agent 模式</button>
+              <label class="tool-chip"><input id="web-search-toggle" type="checkbox"> 联网搜索</label>
+              <label class="tool-chip" title="控制 Agent 证据获取预算">预算
+                <select id="agent-budget-mode" class="compact-select" aria-label="Agent 预算模式">
+                  <option value="balanced" selected>均衡</option>
+                  <option value="fast">省额度</option>
+                  <option value="max">全量 OCR</option>
+                  <option value="unlimited">不限预算</option>
+                </select>
+              </label>
+            </div>
+            <button id="ask-question" class="button primary generate-button" type="submit"><svg class="icon"><use href="#i-arrow"></use></svg><span>发送问题</span></button>
+          </form>
+          <button id="ask-projects" class="button secondary" type="button">跨项目问答</button>
+          <div id="web-sources" class="web-sources" hidden></div>
+          <div id="qa-result" class="assistant-results"></div>
+        </section>
+          </div>
+        </section>
+
+        <details id="production-panel" class="transcript production-panel">
+          <summary>视频制作</summary>
+          <div class="production-body">
+            <p>从字幕创建讲解脚本，检查内容后生成分镜和视频。</p>
+            <div class="production-controls">
+              <label>制作方式 <select id="production-mode"><option value="remix">单视频讲解</option><option value="course">课程讲解</option><option value="scipop">科普短片</option></select></label>
+              <button id="production-create" class="button secondary" type="button">创建脚本</button>
+              <label>脚本版本 <select id="production-version" disabled></select></label>
+              <button id="production-clone" class="button secondary" type="button" disabled>复制为新版本</button>
+              <button id="production-save" class="button secondary" type="button" disabled>保存脚本</button>
+              <button id="production-generate" class="button secondary" type="button" disabled>生成分镜</button>
+              <button id="production-check" class="button secondary" type="button" disabled>检查</button>
+            </div>
+            <div class="production-controls">
+              <label>渲染配音
+                <select id="production-render-voice" disabled>
+                  <option value="">Edge 在线（默认）</option>
+                  <option value="windows">Windows 离线</option>
+                </select>
+              </label>
+              <button id="production-render" class="button secondary" type="button" disabled>渲染视频</button>
+              <button id="production-export" class="button secondary" type="button" disabled>保存成片</button>
+              <button id="production-cancel" class="button secondary" type="button" hidden>停止</button>
+            </div>
+            <p id="production-status" role="status"></p>
+            <div id="production-pages"></div>
+          </div>
+        </details>
+
+        <details id="podcast-panel" class="transcript production-panel">
+          <summary>双人讲解</summary>
+          <div class="production-body">
+            <p>手写双人讲稿或根据字幕生成讲稿，再选择在线或离线配音。</p>
+            <div class="production-controls">
+              <button id="podcast-create" class="button secondary" type="button">生成讲稿</button>
+              <button id="podcast-save" class="button secondary" type="button">保存讲稿</button>
+              <label>配音
+                <select id="podcast-voice" aria-describedby="podcast-voice-hint">
+                  <option value="deepseek">DeepSeek 在线（默认）</option>
+                  <option value="windows">Windows 离线</option>
+                </select>
+              </label>
+              <button id="podcast-export" class="button secondary" type="button">合成音频</button>
+              <button id="podcast-cancel" class="button secondary" type="button" hidden>停止合成</button>
+            </div>
+            <p id="podcast-voice-hint" class="panel-hint" hidden>若系统只有一种中文音色，讲解者 A 和 B 会使用同一种音色，以不同语速区分。</p>
+            <div id="podcast-turns"></div>
+            <p id="podcast-audio-label" hidden>双人音频</p>
+            <audio id="podcast-audio" controls preload="metadata" hidden></audio>
+          </div>
+        </details>
+
+        <section class="transcript" aria-labelledby="transcript-heading">
+          <div class="transcript-top">
+            <div class="transcript-heading"><svg class="icon"><use href="#i-text"></use></svg><h2 id="transcript-heading" tabindex="-1">字幕原文</h2><span id="segment-count" class="segment-count"></span><span id="subtitle-quality" class="quality-chip" role="status" hidden></span></div>
+            <div class="transcript-actions">
+              <button id="transcribe" class="text-button" type="button">语音转字幕</button>
+              <button id="retranscribe" class="text-button" type="button" hidden>重新转写</button>
+              <button id="ocr-subtitles" class="text-button" type="button">识别硬字幕</button>
+              <button id="translate" class="text-button" type="button">翻译字幕</button>
+              <select id="subtitle-track-select" class="compact-select" title="切换译文字幕轨" hidden></select>
+              <button id="import-subtitle-track" class="text-button" type="button">导入字幕轨</button>
+              <button id="follow-toggle" class="icon-button follow-toggle" type="button" title="跟随播放" aria-label="跟随播放" aria-pressed="true"><svg class="icon"><use href="#i-follow"></use></svg></button>
+              <button id="offset-subtitles" class="text-button offset-button" type="button"><svg class="icon"><use href="#i-clock"></use></svg>整体校时</button>
+            </div>
+          </div>
+          <div class="transcript-tools">
+            <div class="subtitle-filters" aria-label="筛选字幕">
+              <button id="filter-all" class="filter-button" type="button" aria-pressed="true">全部</button>
+              <button id="filter-marked" class="filter-button" type="button" aria-pressed="false">已标记</button>
+            </div>
+            <label class="search-box"><svg class="icon"><use href="#i-search"></use></svg><input id="subtitle-search" type="search" placeholder="搜索字幕" aria-label="搜索字幕"></label>
+          </div>
+          <div id="segments" class="segments"></div>
+        </section>
+      </div>
+        </div>
+        <section id="page-new" class="page" data-page="new" hidden>
+          <header class="page-header">
+            <h1 class="page-title">新建导入</h1>
+            <p class="page-hint">粘贴链接、导入本地文件，或一次导入一批。</p>
+            <div class="page-actions"><button id="new-close" class="button secondary" type="button">返回工作区</button></div>
+          </header>
+          <div class="page-body">
+            <form id="new-form" class="settings-card">
+              <h2 class="settings-title">从链接导入</h2>
+              <div class="write-toolbar">
+                <input id="new-url" type="text" inputmode="url" placeholder="粘贴视频或小宇宙播客链接，例如 B站 / YouTube / 小宇宙…" autocomplete="off">
+                <button class="button primary" type="submit">开始总结</button>
+              </div>
+              <label class="online-subs-toggle"><input id="new-subtitles-only" type="checkbox"> 仅导入字幕（极速，可稍后按需下载视频）</label>
+            </form>
+            <div class="settings-card">
+              <h2 class="settings-title">从本机导入</h2>
+              <div class="record-controls">
+                <button id="new-import" class="button secondary" type="button">导入文件</button>
+                <button id="new-batch" class="button secondary" type="button">批量导入视频</button>
+                <button id="new-pdf" class="button secondary" type="button">导入 PDF / 论文</button>
+              </div>
+              <p class="panel-hint">支持导入本地视频、音频、SRT/VTT 字幕或 PDF 论文（提取文本后可直接总结、做导图与跨项目问答）。</p>
+            </div>
+            <form id="podcast-form" class="settings-card">
+              <h2 class="settings-title">从播客单集导入</h2>
+              <div class="write-toolbar">
+                <input id="podcast-url" type="text" inputmode="url" placeholder="粘贴小宇宙 / 公开播客单集链接或直链 .m4a / .mp3" autocomplete="off">
+                <button id="podcast-import-btn" class="button secondary" type="submit">导入音频</button>
+              </div>
+              <p class="panel-hint">自动提取公开播客页面里的音频流并导入片刻，随后可一键「语音转字幕」并生成笔记。</p>
+            </form>
+            <div class="settings-card" id="pan-share-card">
+              <h2 class="settings-title">从网盘分享链接导入（百度 / 夸克，免 AppKey）</h2>
+              <p class="panel-hint">直接粘贴百度网盘或夸克网盘分享链接（支持整段含提取码的分享文案）。浏览目录免登录；下载文件前需在「设置」中扫码或粘贴 Cookie 连接对应账号。</p>
+              <form id="pan-share-form" class="pan-share-form">
+                <div class="write-toolbar">
+                  <input id="pan-share-url" type="text" inputmode="url" placeholder="粘贴 pan.baidu.com/s/... 或 pan.quark.cn/s/... 分享链接" autocomplete="off">
+                  <input id="pan-share-pwd" class="pan-share-pwd" type="text" maxlength="16" placeholder="提取码（自动识别/可留空）" autocomplete="off">
+                  <button id="pan-share-open" class="button primary" type="button">解析链接</button>
+                </div>
+              </form>
+              <div id="pan-share-auth-banner" class="pan-auth-banner" hidden>
+                <span id="pan-share-auth-text"></span>
+                <button id="pan-share-connect" class="button secondary" type="button">去连接账号</button>
+              </div>
+              <div class="record-controls">
+                <button id="pan-share-stop" class="button secondary" type="button" hidden>取消导入</button>
+              </div>
+              <div id="pan-share-browser" hidden>
+                <p id="pan-share-meta" class="panel-hint"></p>
+                <p id="pan-share-path" class="panel-hint"></p>
+                <div id="pan-share-list" class="artifact-list"></div>
+                <label class="online-subs-toggle"><input id="pan-share-group-folder" type="checkbox" checked> 按文件夹自动建合集</label>
+                <div class="record-controls">
+                  <button id="pan-share-up" class="button secondary" type="button">上一级</button>
+                  <button id="pan-share-import" class="button primary" type="button">导入选中的</button>
+                  <button id="pan-share-close" class="button secondary" type="button">收起</button>
+                </div>
+                <p class="panel-hint">可直接勾选文件夹（自动递归扫描子目录，单次最多 200 个视频）或单个视频/音频；同目录同名的 .srt / .vtt 字幕会自动配对。夸克链接下载时会先临时转存到你网盘的「片刻临时转存（可删除）」，完成后自动清理。</p>
+              </div>
+              <p id="pan-share-progress" role="status"></p>
+            </div>
+            <div class="settings-card" id="baidu-card">
+              <h2 class="settings-title">从百度网盘导入</h2>
+              <p id="baidu-hint" class="panel-hint">先在「设置 → 百度网盘」里填好应用信息并授权，这里就能直接挑网盘里的课程视频。</p>
+              <div class="record-controls">
+                <button id="baidu-browse" class="button secondary" type="button">浏览网盘</button>
+                <button id="baidu-stop" class="button secondary" type="button" hidden>取消导入</button>
+              </div>
+              <div id="baidu-browser" hidden>
+                <p id="baidu-path" class="panel-hint"></p>
+                <div id="baidu-list" class="artifact-list"></div>
+                <label class="online-subs-toggle"><input id="baidu-group-folder" type="checkbox" checked> 按文件夹自动建合集</label>
+                <div class="record-controls">
+                  <button id="baidu-up" class="button secondary" type="button">上一级</button>
+                  <button id="baidu-import" class="button primary" type="button">导入选中的</button>
+                  <button id="baidu-close" class="button secondary" type="button">收起</button>
+                </div>
+                <p class="panel-hint">可直接勾选文件夹（自动递归扫描子目录，单次最多 200 个视频）或单个视频；同名的 .srt / .vtt 字幕会自动配上去，省掉再跑一遍语音转字幕。</p>
+              </div>
+              <p id="baidu-progress" role="status"></p>
+            </div>
+          </div>
+        </section>
+        <section id="page-home" class="page" data-page="home" hidden>
+          <header class="page-header">
+            <h1 class="page-title">概览</h1>
+            <p class="page-hint">最近的项目、任务和产出都收在这一页。</p>
+            <div class="page-actions"><button id="home-close" class="button secondary" type="button">返回工作区</button></div>
+          </header>
+          <div class="page-body">
+            <div id="home-stats" class="stat-grid"></div>
+            <h2 class="settings-title">最近项目</h2>
+            <div id="home-recent" class="artifact-list"></div>
+            <h2 class="settings-title">最近产出</h2>
+            <div id="home-outputs" class="artifact-list"></div>
+          </div>
+        </section>
+        <section id="page-library" class="page" data-page="library" hidden>
+          <header class="page-header">
+            <h1 class="page-title">内容库</h1>
+            <span id="library-count" class="page-hint"></span>
+            <div class="page-actions">
+              <button id="library-import" class="button secondary" type="button">导入文件</button>
+              <button id="library-close" class="button secondary" type="button">返回工作区</button>
+            </div>
+          </header>
+          <div class="page-body">
+            <div id="library-filters" class="subtitle-filters" role="group" aria-label="筛选项目">
+              <button class="filter-button" type="button" data-filter="all" aria-pressed="true">全部</button>
+              <button class="filter-button" type="button" data-filter="notes" aria-pressed="false">已总结</button>
+              <button class="filter-button" type="button" data-filter="todo" aria-pressed="false">未总结</button>
+              <button class="filter-button" type="button" data-filter="subs" aria-pressed="false">有字幕</button>
+            </div>
+            <div id="library-rows" class="artifact-list"></div>
+          </div>
+        </section>
+        <section id="page-history" class="page" data-page="history" hidden>
+          <header class="page-header">
+            <h1 class="page-title">总结记录</h1>
+            <p class="page-hint">查看笔记和学习内容的生成记录，可重试尚未重新执行的失败任务。</p>
+            <div class="page-actions"><button id="jobs-close" class="button secondary" type="button">返回工作区</button></div>
+          </header>
+          <div class="page-body">
+            <div id="jobs-list" class="artifact-list"></div>
+          </div>
+        </section>
+        <section id="page-outputs" class="page" data-page="outputs" hidden>
+          <header class="page-header">
+            <h1 class="page-title">产出物库</h1>
+            <p class="page-hint">导出过的文件都记在这里，点开直接打开原文件。</p>
+            <div class="page-actions"><button id="artifact-close" class="button secondary" type="button">返回工作区</button></div>
+          </header>
+          <div class="page-body"><div id="artifact-list" class="artifact-list"></div></div>
+        </section>
+        <section id="page-collections" class="page" data-page="collections" hidden>
+          <header class="page-header">
+            <h1 class="page-title">合集管理</h1>
+            <p class="page-hint">把项目归到合集里，可以对整个合集提问。</p>
+            <div class="page-actions"><button id="collection-close" class="button secondary" type="button">返回工作区</button></div>
+          </header>
+          <div class="page-body"><div id="collection-list" class="artifact-list"></div></div>
+        </section>
+        <section id="page-tags" class="page" data-page="tags" hidden>
+          <header class="page-header">
+            <h1 class="page-title">标签管理</h1>
+            <p class="page-hint">可以改名或删除；改名会同步到所有项目。</p>
+            <div class="page-actions"><button id="tag-close" class="button secondary" type="button">返回工作区</button></div>
+          </header>
+          <div class="page-body"><div id="tag-list" class="artifact-list"></div></div>
+        </section>
+        <section id="page-studio" class="page" data-page="studio" hidden>
+          <header class="page-header">
+            <h1 class="page-title">字幕工作室</h1>
+            <span id="studio-count" class="page-hint"></span>
+            <div class="page-actions">
+              <button id="studio-save" class="button primary" type="button">保存到项目</button>
+              <button id="studio-reset" class="button secondary" type="button">放弃修改</button>
+              <button id="studio-close" class="button secondary" type="button">返回工作区</button>
+            </div>
+          </header>
+          <div class="studio-bar">
+            <div class="studio-watch">
+              <video id="studio-media" class="studio-media" controls preload="metadata" hidden></video>
+              <p id="studio-watch-hint" class="studio-panel-hint">这个项目没有关联媒体，只能改字幕。</p>
+            </div>
+            <div class="studio-bar-row">
+              <span id="studio-review-progress" class="studio-progress">待审 0 句</span>
+              <button id="studio-review-next" class="text-button" type="button">下一条待审</button>
+              <label class="studio-check"><input id="studio-review-only" type="checkbox"> 只看待审</label>
+              <label class="studio-check"><input id="studio-loop" type="checkbox"> 循环这一句</label>
+              <button id="studio-review-all" class="text-button" type="button">全部标为通过</button>
+              <span class="studio-bar-gap"></span>
+              <button id="studio-undo" class="button secondary" type="button" disabled title="撤销（Ctrl+Z）">撤销</button>
+              <button id="studio-tool-find" class="button secondary" type="button">查找替换</button>
+              <button id="studio-tool-rules" class="button secondary" type="button">批量改错</button>
+              <button id="studio-tool-split" class="button secondary" type="button">智能分段</button>
+              <button id="studio-join" class="text-button" type="button">并成整句</button>
+              <button id="studio-tool-group" class="button secondary" type="button">字幕分组</button>
+              <button id="studio-tool-import" class="button secondary" type="button">导入字幕</button>
+              <button id="studio-tool-proof" class="button secondary" type="button">AI 校对</button>
+            </div>
+            <div class="studio-bar-row studio-offset-row">
+              <span class="studio-label">时间偏移</span>
+              <label class="studio-check"><input type="radio" name="studio-shift-direction" value="earlier"> 字幕提前</label>
+              <label class="studio-check"><input type="radio" name="studio-shift-direction" value="later" checked> 字幕延后</label>
+              <label class="studio-inline"><input id="studio-shift" type="number" step="0.1" min="0" value="0"> 秒</label>
+              <span class="studio-quick">
+                <button type="button" data-shift="0.5">0.5s</button>
+                <button type="button" data-shift="1">1s</button>
+                <button type="button" data-shift="2">2s</button>
+                <button type="button" data-shift="5">5s</button>
+              </span>
+              <button id="studio-shift-apply" class="button secondary" type="button">应用偏移</button>
+              <span id="studio-offset-preview" class="studio-panel-hint"></span>
+            </div>
+            <div class="studio-bar-row studio-export-row">
+              <span class="studio-label">导出字幕</span>
+              <select id="studio-export-format">
+                <option value="srt">SRT · 通用字幕</option>
+                <option value="vtt">VTT · 网页 / 播放器</option>
+                <option value="txt">TXT · 时间戳 + 文本</option>
+                <option value="lrc">LRC · 音乐播放器歌词</option>
+                <option value="json">JSON · 结构化数据</option>
+              </select>
+              <select id="studio-export-layer">
+                <option value="plain">原字幕</option>
+                <option value="translated">译文字幕</option>
+                <option value="bilingual">双语</option>
+              </select>
+              <button id="studio-export" class="button secondary" type="button">导出</button>
+              <button id="studio-export-all" class="button secondary" type="button">五种格式各来一份</button>
+              <button id="studio-burn-preview" class="button secondary" type="button">烧录前预览</button>
+              <button id="studio-translate" class="button secondary" type="button">翻译字幕</button>
+            </div>
+
+            <div id="studio-panel-find" class="studio-panel" hidden>
+              <label class="studio-inline">查找 <input id="studio-find-query" type="search" placeholder="输入要查找的内容" autocomplete="off"></label>
+              <label class="studio-inline">替换为 <input id="studio-find-replacement" autocomplete="off"></label>
+              <label class="studio-check"><input id="studio-find-case" type="checkbox"> 区分大小写</label>
+              <label class="studio-check"><input id="studio-find-regex" type="checkbox"> 正则</label>
+              <span id="studio-find-status" class="studio-panel-hint">输入内容后会自动定位并标出该行。</span>
+              <div class="studio-quick">
+                <button id="studio-find-prev" type="button">上一个</button>
+                <button id="studio-find-next" type="button">下一个</button>
+                <button id="studio-find-one" type="button">替换当前</button>
+                <button id="studio-find-all" type="button">全部替换</button>
+              </div>
+            </div>
+
+            <div id="studio-panel-rules" class="studio-panel" hidden>
+              <p class="studio-panel-hint">批量替换规则，修正错别字。查找词可以用空格分隔多个写法，例如「立清 沥清 力清 → 立青」。</p>
+              <div id="studio-rules-list" class="studio-rules"></div>
+              <div class="studio-quick">
+                <button id="studio-rule-add" type="button">添加规则</button>
+                <button id="studio-rule-apply" type="button">套用规则</button>
+              </div>
+              <p id="studio-rule-status" class="studio-panel-hint"></p>
+            </div>
+
+            <div id="studio-panel-split" class="studio-panel" hidden>
+              <p class="studio-panel-hint">智能分段会根据标点符号、时长和字数自动拆分过长的字幕，让每条字幕更易阅读。</p>
+              <label class="studio-inline">每段字符数 <input id="studio-split-chars" type="number" min="8" max="400" value="70"></label>
+              <label class="studio-inline">每段词数 <input id="studio-split-words" type="number" min="4" max="200" value="32"></label>
+              <label class="studio-inline">每段时长 <input id="studio-split-seconds" type="number" min="0.5" max="120" step="0.5" value="8"> 秒</label>
+              <p id="studio-split-preview" class="studio-panel-hint">改完参数会显示拆分前后的句数。</p>
+              <div class="studio-quick">
+                <button id="studio-split-reset" type="button">恢复原始</button>
+                <button id="studio-split-apply" class="button primary" type="button">应用分段</button>
+              </div>
+            </div>
+
+            <div id="studio-panel-burn" class="studio-panel" hidden>
+              <p id="studio-burn-summary" class="studio-panel-hint"></p>
+              <div id="studio-burn-list" class="studio-burn-list"></div>
+            </div>
+
+            <div id="studio-panel-group" class="studio-panel" hidden>
+              <p class="studio-panel-hint">把相邻的几句话并成一条：读起来更连贯，导出的字幕也更干净。</p>
+              <label class="studio-inline">分组方式
+                <select id="studio-group-mode">
+                  <option value="size">按句数</option>
+                  <option value="gap">按间隔</option>
+                  <option value="chars">按字数</option>
+                </select>
+              </label>
+              <label class="studio-inline">每 <input id="studio-group-size" type="number" min="1" max="20" value="2"> 条并一条</label>
+              <label class="studio-inline">相邻间隔不超过 <input id="studio-group-gap" type="number" min="0" max="60" step="0.1" value="0.5"> 秒</label>
+              <label class="studio-inline">每段最多 <input id="studio-group-chars" type="number" min="8" max="500" value="60"> 字</label>
+              <p id="studio-group-preview" class="studio-panel-hint">改完参数会显示分组前后的句数。</p>
+              <div class="studio-quick">
+                <button id="studio-group-reset" type="button">恢复原始</button>
+                <button id="studio-group-apply" class="button primary" type="button">应用分组</button>
+              </div>
+            </div>
+
+            <div id="studio-panel-import" class="studio-panel" hidden>
+              <p id="studio-import-summary" class="studio-panel-hint"></p>
+              <div id="studio-import-list" class="studio-burn-list"></div>
+              <label class="studio-inline">导入方式
+                <select id="studio-import-mode">
+                  <option value="replace">整份替换</option>
+                  <option value="fill">只补空缺（不动现有句子）</option>
+                </select>
+              </label>
+              <div class="studio-quick">
+                <button id="studio-import-cancel" type="button">取消</button>
+                <button id="studio-import-apply" class="button primary" type="button">按这个方式导入</button>
+              </div>
+            </div>
+
+            <div id="studio-panel-proof" class="studio-panel" hidden>
+              <p class="studio-panel-hint">只改错别字和明显的识别错误，不动时间与断句，也不润色。改动列在下面，一条条决定采不采纳。</p>
+              <div class="studio-quick">
+                <button id="studio-proof-run" class="button secondary" type="button">开始校对</button>
+                <button id="studio-proof-adopt-all" type="button" hidden>全部采纳</button>
+                <button id="studio-proof-clear" type="button" hidden>清空建议</button>
+              </div>
+              <p id="studio-proof-status" class="studio-panel-hint"></p>
+              <div id="studio-proof-list" class="studio-proof-list"></div>
+              <p id="studio-proof-log-hint" class="studio-panel-hint" hidden>最近采纳（可以撤回）：</p>
+              <div id="studio-proof-log" class="studio-proof-list"></div>
+            </div>
+          </div>
+          <div class="page-body">
+            <div id="studio-list" class="studio-list"></div>
+            <div id="studio-pager" class="studio-pager" hidden>
+              <button id="studio-page-prev" class="text-button" type="button">上一页</button>
+              <span id="studio-page-info" class="page-hint"></span>
+              <button id="studio-page-next" class="text-button" type="button">下一页</button>
+              <label class="studio-inline">跳到第 <input id="studio-page-jump" type="number" min="1" value="1"> 句</label>
+              <button id="studio-page-go" class="text-button" type="button">跳</button>
+            </div>
+          </div>
+        </section>
+        <section id="page-search" class="page" data-page="search" hidden>
+          <header class="page-header">
+            <h1 class="page-title">全库检索</h1>
+            <p class="page-hint">搜索所有项目的字幕，命中一行就跳回原片那一刻。</p>
+            <div class="page-actions"><button id="search-close" class="button secondary" type="button">返回工作区</button></div>
+          </header>
+          <div class="page-body">
+            <label class="project-search"><span class="visually-hidden">搜索字幕</span><input id="library-query" type="search" placeholder="搜所有项目的字幕，比如「广播机制」" autocomplete="off"></label>
+            <label class="studio-shift">范围 <select id="search-scope"><option value="">全部项目</option></select></label>
+            <div id="library-results" class="artifact-list"></div>
+          </div>
+        </section>
+        <section id="page-settings" class="page" data-page="settings" hidden>
+          <header class="page-header">
+            <h1 class="page-title">设置</h1>
+            <p class="page-hint">密钥只保存在本机，用 Windows 账户加密。</p>
+            <div class="page-actions"><button id="model-cancel" class="button secondary" type="button">返回工作区</button></div>
+          </header>
+          <div class="page-body">
+            <form id="model-form" class="settings-card">
+              <h2 class="settings-title">模型服务</h2>
+              <div class="model-fields">
+                <label for="model-provider">模型服务</label><select id="model-provider"><option value="deepseek">DeepSeek</option><option value="compat">兼容接口（本地 Qwen4 / 自定义地址）</option><option value="openai">OpenAI</option></select>
+                <div id="compat-base" class="model-compat" hidden>
+                  <label for="model-base">接口地址</label>
+                  <input id="model-base" maxlength="300" autocomplete="off" placeholder="例如 http://127.0.0.1:8080/v1（llama.cpp）或 http://127.0.0.1:11434/v1（Ollama）">
+                  <div class="local-presets-row">
+                    <button id="preset-local-llamacpp" class="chip-btn" type="button">llama.cpp (8080)</button>
+                    <button id="preset-local-ollama" class="chip-btn" type="button">Ollama (11434)</button>
+                    <button id="preset-local-vllm" class="chip-btn" type="button">vLLM / SGLang (8000)</button>
+                    <button id="preset-local-lmstudio" class="chip-btn" type="button">LM Studio (1234)</button>
+                    <button id="probe-compat-models" class="chip-btn accent" type="button">探测本地模型</button>
+                  </div>
+                  <p id="compat-probe-status" class="panel-hint" role="status"></p>
+                </div>
+                <label for="model-name">模型名称</label><input id="model-name" maxlength="200" autocomplete="off" placeholder="留空使用环境变量或默认模型">
+                <div id="compat-vision" class="model-compat" hidden>
+                  <label for="model-vision">视觉模型</label>
+                  <input id="model-vision" maxlength="200" autocomplete="off" placeholder="可选；画面问答与硬字幕识别用它，留空沿用上面的模型">
+                </div>
+                <label for="model-key">API 密钥</label><input id="model-key" type="password" maxlength="4096" autocomplete="new-password" placeholder="留空保留已保存的密钥">
+                <label class="model-clear"><input id="model-clear" type="checkbox">删除已保存的密钥</label>
+                <p id="model-hint"></p>
+                <div class="model-vision-section">
+                  <h3 class="settings-subtitle">视觉服务（画面问答 / 硬字幕识别 / 画面摘要）</h3>
+                  <label for="vision-mode">视觉模式</label>
+                  <select id="vision-mode">
+                    <option value="follow">跟随文本模型（或兼容接口里的视觉模型）</option>
+                    <option value="custom">独立视觉服务（例如 SiliconFlow / 本地多模态）</option>
+                  </select>
+                  <div id="vision-custom" class="model-compat" hidden>
+                    <label for="vision-base">视觉接口地址</label>
+                    <input id="vision-base" maxlength="300" autocomplete="off" placeholder="例如 https://api.siliconflow.cn/v1 或 http://127.0.0.1:8080/v1">
+                    <div class="local-presets-row">
+                      <button id="vision-preset-siliconflow" class="chip-btn" type="button">SiliconFlow</button>
+                      <button id="vision-preset-local" class="chip-btn" type="button">本地 (8080)</button>
+                      <button id="vision-probe-models" class="chip-btn accent" type="button">探测视觉模型</button>
+                    </div>
+                    <p id="vision-probe-status" class="panel-hint" role="status"></p>
+                    <label for="vision-model">视觉模型名称</label>
+                    <input id="vision-model" maxlength="200" autocomplete="off" placeholder="例如 Qwen/Qwen2.5-VL-72B-Instruct">
+                    <label for="vision-key">视觉 API 密钥</label>
+                    <input id="vision-key" type="password" maxlength="4096" autocomplete="new-password" placeholder="留空保留已保存的密钥；本地回环地址免填">
+                    <label class="model-clear"><input id="vision-clear" type="checkbox">删除已保存的视觉密钥</label>
+                    <p id="vision-hint" class="panel-hint"></p>
+                  </div>
+                </div>
+                <p id="model-error" class="edit-error" role="alert"></p>
+              </div>
+              <div class="dialog-actions"><button class="button primary" type="submit">保存设置</button></div>
+            </form>
+            <details id="lan-panel" class="record-panel settings-card" open>
+              <summary>手机与浏览器扩展访问</summary>
+              <p class="panel-hint">手机连同一 WiFi 打开下方地址，或在本机 Chrome / Edge 侧边栏扩展（目录 <code>extension/</code>）粘贴本机扩展地址，即可一键导入网页、推送信任正文并实时查看进度。</p>
+              <p id="lan-summary" role="status">正在检查…</p>
+              <div id="lan-urls" class="lan-urls"></div>
+              <div class="record-controls">
+                <button id="lan-copy" class="button secondary" type="button">复制地址</button>
+                <button id="lan-copy-local" class="button secondary" type="button">复制扩展/本机地址</button>
+              </div>
+              <p class="panel-hint">地址结尾那串相当于密码，别贴到群里。第一次开的时候 Windows 防火墙会问「是否允许」——要点允许，不然手机连不上。这个服务只在局域网里，不经过外网。</p>
+            </details>
+            <details id="vault-panel" class="record-panel settings-card">
+              <summary>笔记库</summary>
+              <p class="panel-hint">导出笔记时直接写进这个目录，例如 Obsidian 的笔记库。</p>
+              <div class="record-controls"><button id="vault-choose" class="button secondary" type="button">选择目录</button><button id="vault-clear" class="button secondary" type="button">清除</button></div>
+              <p id="vault-status" role="status"></p>
+            </details>
+            <details id="baidu-panel" class="record-panel settings-card">
+              <summary>百度网盘</summary>
+              <p class="panel-hint"><strong>方式一 · 免应用扫码 / Cookie（推荐用于分享链接导入）：</strong>直接用百度网盘 App 扫码，或粘贴网页版 Cookie（含 BDUSS）。提示：Cookie 方式存在账号风控风险，凭证仅用 Windows 账户加密保存在本机，不会写进日志。</p>
+              <p id="baidu-cookie-status" role="status">正在读取…</p>
+              <div class="record-controls">
+                <button id="baidu-qr-start" class="button secondary" type="button">扫码登录百度网盘</button>
+                <button id="baidu-cookie-logout" class="button secondary" type="button" hidden>退出 Cookie 账号</button>
+              </div>
+              <div id="baidu-qr-box" class="pan-qr-box" hidden>
+                <img id="baidu-qr-img" class="pan-qr-img" alt="百度网盘登录二维码">
+                <p id="baidu-qr-state" class="panel-hint" role="status"></p>
+                <button id="baidu-qr-cancel" class="button secondary" type="button">取消扫码</button>
+              </div>
+              <div class="write-toolbar pan-cookie-row">
+                <input id="baidu-cookie-input" type="password" maxlength="4096" autocomplete="off" placeholder="或粘贴 Cookie（BDUSS=...; STOKEN=...）或直接粘贴 BDUSS">
+                <button id="baidu-cookie-save" class="button secondary" type="button">保存 Cookie 登录</button>
+              </div>
+              <hr class="pan-divider">
+              <p class="panel-hint"><strong>方式二 · 官方开放平台（用于浏览本人网盘）：</strong>登录 pan.baidu.com/union 建一个应用，把 AppKey 和 SecretKey 填进来，再走一次授权。密钥和令牌都用 Windows 账户加密存在本机，不会写进日志。</p>
+              <label>AppKey <input id="baidu-app-key" maxlength="64" autocomplete="off" placeholder="开放平台应用的 AppKey"></label>
+              <label>SecretKey <input id="baidu-secret-key" type="password" maxlength="200" autocomplete="new-password" placeholder="留空保留已保存的密钥"></label>
+              <div class="record-controls">
+                <button id="baidu-save-app" class="button secondary" type="button">保存应用</button>
+                <button id="baidu-auth-open" class="button secondary" type="button">打开授权页</button>
+                <button id="baidu-clear" class="button secondary" type="button">清除</button>
+              </div>
+              <label>授权码 <input id="baidu-code" maxlength="512" autocomplete="off" placeholder="授权页给出的那串 code"></label>
+              <div class="record-controls">
+                <button id="baidu-exchange" class="button secondary" type="button">完成授权</button>
+              </div>
+              <p id="baidu-status" role="status"></p>
+            </details>
+            <details id="quark-panel" class="record-panel settings-card">
+              <summary>夸克网盘</summary>
+              <p class="panel-hint">夸克分享链接浏览免登录；下载文件时，夸克接口要求先临时转存到你网盘根目录下的「片刻临时转存（可删除）」文件夹，下载完成后自动删除（请确保网盘有足够剩余空间）。凭证仅用系统加密存在本机，不会写进日志。</p>
+              <p id="quark-status" role="status">正在读取…</p>
+              <div class="record-controls">
+                <button id="quark-qr-start" class="button secondary" type="button">扫码登录夸克网盘</button>
+                <button id="quark-cookie-logout" class="button secondary" type="button" hidden>退出登录</button>
+                <button id="quark-cleanup-temp" class="button secondary" type="button">清理临时转存</button>
+              </div>
+              <div id="quark-qr-box" class="pan-qr-box" hidden>
+                <img id="quark-qr-img" class="pan-qr-img" alt="夸克网盘登录二维码">
+                <p id="quark-qr-state" class="panel-hint" role="status"></p>
+                <button id="quark-qr-cancel" class="button secondary" type="button">取消扫码</button>
+              </div>
+              <div class="write-toolbar pan-cookie-row">
+                <input id="quark-cookie-input" type="password" maxlength="8192" autocomplete="off" placeholder="或粘贴夸克网页版 Cookie（__pus=...; __puus=...）">
+                <button id="quark-cookie-save" class="button secondary" type="button">保存 Cookie 登录</button>
+              </div>
+            </details>
+            <details id="download-panel" class="record-panel settings-card">
+              <summary>链接导入的下载位置</summary>
+              <p class="panel-hint">在线视频会下到这个目录；默认在应用数据目录里（C 盘）。想省 C 盘空间就改到别的盘。</p>
+              <p id="download-dir-path" role="status"></p>
+              <div class="record-controls">
+                <button id="download-dir-choose" class="button secondary" type="button">选择目录</button>
+                <button id="download-dir-reset" class="button secondary" type="button">恢复默认</button>
+              </div>
+              <p class="panel-hint">站点要求登录时（B 站字幕、抖音、小红书、YouTube 常需登录），可选择或自备 Netscape 格式的 cookies.txt；内置窗口支持多站累积登录。</p>
+              <p id="cookies-path" role="status"></p>
+              <div class="record-controls">
+                <button id="cookies-choose" class="button secondary" type="button">选择 cookies.txt</button>
+                <button id="cookies-clear" class="button secondary" type="button">清除</button>
+              </div>
+              <div class="record-controls">
+                <select id="cookies-login-site" aria-label="登录站点">
+                  <option value="bilibili">B站</option>
+                  <option value="douyin">抖音</option>
+                  <option value="xiaohongshu">小红书</option>
+                  <option value="youtube">YouTube</option>
+                </select>
+                <button id="cookies-login" class="button secondary" type="button">网页登录获取 Cookies</button>
+              </div>
+            </details>
+            <details id="transcribe-panel" class="record-panel settings-card">
+              <summary>语音转字幕的模型</summary>
+              <p class="panel-hint">本地模式使用本机 faster-whisper（转写前自动转 16kHz 单声道）；云端模式自动切片并发识别，适合超长视频或低内存机器。</p>
+              <label>引擎
+                <select id="transcribe-provider">
+                  <option value="local">本机模型（faster-whisper）</option>
+                  <option value="cloud">云端 ASR（切片并发，复用模型密钥）</option>
+                </select>
+              </label>
+              <label>模式
+                <select id="transcribe-size">
+                  <option value="base">快速（base）</option>
+                  <option value="small">标准（small，默认）</option>
+                  <option value="medium">精确（medium）</option>
+                </select>
+              </label>
+              <p id="transcribe-model-dir" role="status"></p>
+              <div class="record-controls">
+                <button id="transcribe-save" class="button secondary" type="button">保存设置</button>
+                <button id="transcribe-dir" class="button secondary" type="button">选择模型目录</button>
+              </div>
+            </details>
+            <details id="search-panel" class="record-panel settings-card">
+              <summary>联网搜索</summary>
+              <p class="panel-hint">问答时勾选「联网搜索」，会先把问题发到检索服务，再把前几条资料交给模型并标注引用。各服务单独保存；切换前请先保存修改。</p>
+              <label>服务 <select id="search-provider"><option value="none">未启用</option><option value="deepseek">DeepSeek（用模型密钥）</option><option value="searxng">SearXNG（自建/私有）</option><option value="tavily">Tavily（需密钥）</option></select></label>
+              <label>地址 <input id="search-endpoint" autocomplete="off" disabled></label>
+              <label>密钥 <input id="search-key" type="password" autocomplete="new-password" disabled></label>
+              <div id="search-key-options" hidden><label class="studio-check"><input id="search-clear-key" type="checkbox"> 清除已保存的 Tavily 密钥</label></div>
+              <div class="record-controls"><button id="search-save" class="button secondary" type="button" disabled>保存设置</button></div>
+              <p id="search-status" role="status"></p>
+            </details>
+            <details id="image-panel" class="record-panel settings-card">
+              <summary>配图生成</summary>
+              <p class="panel-hint">填写任意兼容 OpenAI <code>/images/generations</code> 的接口。密钥用 Windows 加密保存在本机。</p>
+              <label>接口地址 <input id="image-endpoint" placeholder="https://api.example.com/v1" autocomplete="off"></label>
+              <label>模型名 <input id="image-model" placeholder="例如 flux-schnell" autocomplete="off"></label>
+              <label>API 密钥 <input id="image-key" type="password" placeholder="留空保留已保存的密钥" autocomplete="new-password"></label>
+              <div class="record-controls"><button id="image-save" class="button secondary" type="button">保存设置</button></div>
+              <p id="image-status" role="status"></p>
+            </details>
+            <details id="delivery-panel" class="record-panel settings-card">
+              <summary>第三方笔记投递</summary>
+              <p class="panel-hint">配置 Notion Token、Obsidian 仓库名或 Webhook 后，可在「导出内容」弹窗一键投递。</p>
+              <label>Notion Token <input id="delivery-notion-token" type="password" placeholder="留空保留已保存的令牌" autocomplete="new-password"></label>
+              <label>Notion 页面 ID <input id="delivery-notion-page" placeholder="目标页面 ID" autocomplete="off"></label>
+              <label>Obsidian 仓库名 <input id="delivery-obsidian-vault" placeholder="例如 MyVault（留空用当前默认库）" autocomplete="off"></label>
+              <label>Webhook 地址 <input id="delivery-webhook-url" placeholder="https://example.com/webhook" autocomplete="off"></label>
+              <label>Webhook 签名密钥 <input id="delivery-webhook-secret" type="password" placeholder="可选，用于 X-Pianke-Signature" autocomplete="new-password"></label>
+              <div class="record-controls"><button id="delivery-save" class="button secondary" type="button">保存投递设置</button></div>
+              <p id="delivery-status" role="status"></p>
+            </details>
+          </div>
+        </section>
+        <section id="page-webpage" class="page" data-page="webpage" hidden>
+          <header class="page-header">
+            <h1 class="page-title">网页总结</h1>
+            <p class="page-hint">粘贴网址，抓正文交给模型总结，结果可以存成 Markdown。</p>
+            <div class="page-actions"><button id="web-close" class="button secondary" type="button">返回工作区</button></div>
+          </header>
+          <div class="page-body">
+            <div class="write-toolbar">
+              <input id="web-url" type="url" placeholder="https://… 粘贴网页地址" autocomplete="off">
+              <button id="web-run" class="button primary" type="button">总结网页</button>
+              <button id="web-save" class="button secondary" type="button" hidden>保存为 Markdown</button>
+            </div>
+            <pre id="web-output" class="write-output" hidden></pre>
+          </div>
+        </section>
+        <section id="page-polish" class="page" data-page="polish" hidden>
+          <header class="page-header">
+            <h1 class="page-title">文字润色</h1>
+            <p class="page-hint">润色、精简、扩写或改写成教程，结果可以存成 Markdown。</p>
+            <div class="page-actions"><button id="write-close" class="button secondary" type="button">返回工作区</button></div>
+          </header>
+          <div class="page-body">
+            <div class="write-toolbar">
+              <label class="studio-shift">处理方式
+                <select id="write-mode"><option>润色</option><option>精简</option><option>扩写</option><option>改教程</option></select>
+              </label>
+              <button id="write-run" class="button primary" type="button">生成</button>
+              <button id="write-save" class="button secondary" type="button" hidden>保存为 Markdown</button>
+            </div>
+            <textarea id="write-input" rows="6" placeholder="粘贴要处理的文字，空行分段" maxlength="20000"></textarea>
+            <pre id="write-output" class="write-output" hidden></pre>
+          </div>
+        </section>
+        <section id="page-photostory" class="page" data-page="photostory" hidden>
+          <header class="page-header">
+            <h1 class="page-title">照片故事</h1>
+            <p class="page-hint">选几张照片，写一段讲稿，按顺序配上旁白。</p>
+            <div class="page-actions"><button id="story-close" class="button secondary" type="button">返回工作区</button></div>
+          </header>
+          <div class="page-body">
+            <div class="write-toolbar">
+              <button id="story-pick" class="button secondary" type="button">选择照片</button>
+              <span id="story-count" class="panel-hint">还没有选择照片</span>
+            </div>
+            <div class="production-controls">
+              <label><input id="story-voice" type="checkbox" checked> 配旁白</label>
+              <label>旁白声源
+                <select id="story-voice-engine" aria-describedby="story-voice-hint">
+                  <option value="deepseek">DeepSeek 在线（默认）</option>
+                  <option value="windows">Windows 离线</option>
+                </select>
+              </label>
+              <button id="story-run" class="button primary" type="button">生成短片</button>
+              <button id="story-cancel" class="button secondary" type="button" hidden>停止生成</button>
+            </div>
+            <p id="story-voice-hint" class="panel-hint" hidden>离线模式在本机把原讲稿分配到各张照片，并使用 Windows 中文音色朗读。</p>
+            <label class="studio-shift">标题 <input id="story-title" maxlength="120" placeholder="照片故事" autocomplete="off"></label>
+            <textarea id="story-text" rows="6" maxlength="20000" placeholder="写一段讲稿，会按照片数量平均分配成旁白。空行分段。"></textarea>
+          </div>
+        </section>
+        <section id="page-record" class="page" data-page="record" hidden>
+          <header class="page-header">
+            <h1 class="page-title">录音与录屏</h1>
+            <p class="page-hint">麦克风、摄像头或屏幕，停止后自动存成一个项目。</p>
+            <div class="page-actions"><button id="record-close" class="button secondary" type="button">返回工作区</button></div>
+          </header>
+          <div class="page-body">
+            <label>录制方式 <select id="record-kind"><option value="audio">麦克风</option><option value="camera">摄像头与麦克风</option><option value="screen">屏幕</option></select></label>
+            <label id="record-screen-field" hidden>录制来源 <select id="record-screen-source"></select></label>
+            <video id="record-preview" autoplay muted playsinline hidden></video>
+            <div class="record-controls"><button id="record-start" class="button secondary" type="button">开始</button><button id="record-stop" class="button secondary" type="button" disabled>停止并保存</button></div>
+            <p id="record-status" role="status">录制文件保存在本机。</p>
+          </div>
+        </section>
+        <section id="page-folder" class="page" data-page="folder" hidden>
+          <header class="page-header">
+            <h1 class="page-title">文件夹监控</h1>
+            <p class="page-hint">把视频放进监控目录，片刻会自动加入项目。</p>
+            <div class="page-actions"><button id="folder-close" class="button secondary" type="button">返回工作区</button></div>
+          </header>
+          <div class="page-body">
+            <div class="record-controls"><button id="watch-add" class="button secondary" type="button">选择目录</button></div>
+            <div id="watch-list"></div>
+          </div>
+        </section>
+        <section id="page-batch" class="page" data-page="batch" hidden>
+          <header class="page-header">
+            <h1 class="page-title">批量总结</h1>
+            <p class="page-hint">勾选的项目会按下面的提示词依次生成，已有笔记会被覆盖；也可以把它们各自导出一份字幕。</p>
+            <div class="page-actions">
+              <button id="batch-run" class="button primary" type="button">开始总结</button>
+              <button id="batch-close" class="button secondary" type="button">返回工作区</button>
+            </div>
+          </header>
+          <div class="page-body">
+            <div id="batch-checks" class="artifact-list"></div>
+            <div class="batch-export-row">
+              <label class="studio-inline">导出格式
+                <select id="batch-export-format">
+                  <option value="srt">SRT</option>
+                  <option value="vtt">VTT</option>
+                  <option value="txt">TXT</option>
+                  <option value="lrc">LRC</option>
+                  <option value="json">JSON</option>
+                </select>
+              </label>
+              <label class="studio-inline">语言
+                <select id="batch-export-layer">
+                  <option value="plain">原字幕</option>
+                  <option value="translated">译文字幕</option>
+                  <option value="bilingual">双语</option>
+                </select>
+              </label>
+              <button id="batch-export" class="button secondary" type="button">导出选中项目的字幕</button>
+            </div>
+            <p class="page-hint">每个项目导一份，文件名用项目标题；没有字幕或缺译文的项目不会中断整批，结果里会列出原因。</p>
+            <div id="batch-result" class="artifact-list"></div>
+            <div id="batch-export-result" class="artifact-list"></div>
+            <label class="settings-card">提示词
+              <textarea id="batch-prompt" rows="4" maxlength="18000" placeholder="留空则使用当前项目的提示词"></textarea>
+            </label>
+          </div>
+        </section>
+        <section id="page-feed" class="page" data-page="feed" hidden>
+          <header class="page-header">
+            <h1 class="page-title">订阅动态</h1>
+            <p class="page-hint">按上次检查时间排列；只在点「检查更新」时读一次，不做后台轮询。</p>
+            <div class="page-actions">
+              <button id="feed-page-check" class="button secondary" type="button">检查更新</button>
+              <button id="feed-close" class="button secondary" type="button">返回工作区</button>
+            </div>
+          </header>
+          <div class="page-body">
+            <div id="feed-page-list" class="artifact-list"></div>
+            <h2 class="settings-title">新条目</h2>
+            <div id="feed-page-fresh" class="artifact-list"></div>
+          </div>
+        </section>
+        <section id="page-channels" class="page" data-page="channels" hidden>
+          <header class="page-header">
+            <h1 class="page-title">频道订阅</h1>
+            <p class="page-hint">粘贴 RSS / Atom 地址（YouTube 频道页、播客、博客都可以）。只在你点「检查更新」时读取。</p>
+            <div class="page-actions"><button id="channels-close" class="button secondary" type="button">返回工作区</button></div>
+          </header>
+          <div class="page-body">
+            <div class="record-controls"><button id="feed-add" class="button secondary" type="button">添加订阅</button><button id="feed-check" class="button secondary" type="button">检查更新</button></div>
+            <div id="feed-list"></div>
+            <div id="feed-fresh"></div>
+          </div>
+        </section>
+        <section id="page-market" class="page" data-page="market" hidden>
+          <header class="page-header">
+            <h1 class="page-title">提示词</h1>
+            <p class="page-hint">套用到当前项目，或把常用的写法存成预设。</p>
+            <div class="page-actions"><button id="market-close" class="button secondary" type="button">返回工作区</button></div>
+          </header>
+          <div class="page-body">
+            <div id="market-list" class="artifact-list"></div>
+            <form id="market-form" class="settings-card">
+              <h2 class="settings-title">新建或更新预设</h2>
+              <label>名称 <input id="market-name" maxlength="60" autocomplete="off" placeholder="例如 课程笔记"></label>
+              <label>内容 <textarea id="market-text" rows="5" maxlength="4000" placeholder="写给模型的指令，套用时替换当前项目的提示词。"></textarea></label>
+              <div class="dialog-actions"><button class="button primary" type="submit">保存预设</button></div>
+            </form>
+          </div>
+        </section>
+        <section id="page-usage" class="page" data-page="usage" hidden>
+          <header class="page-header">
+            <h1 class="page-title">用量</h1>
+            <p class="page-hint">本机统计：项目、字幕、任务、导出，以及你自己那次次调用烧掉的 token。金额是按你填的单价算的估算，账单以服务商为准。</p>
+            <div class="page-actions"><button id="usage-close" class="button secondary" type="button">返回工作区</button></div>
+          </header>
+          <div class="page-body">
+            <div id="usage-token-stats" class="stat-grid"></div>
+            <div class="settings-card">
+              <h2 class="settings-title">单价（元 / 百万 token）</h2>
+              <p class="panel-hint">填服务商的价格表就能看到花的钱。留空就只显示真实 token 数，不替你编金额。</p>
+              <div class="record-controls">
+                <label>输入 <input id="usage-price-input" type="number" min="0" step="0.01" placeholder="例如 2"></label>
+                <label>输出 <input id="usage-price-output" type="number" min="0" step="0.01" placeholder="例如 8"></label>
+                <button id="usage-price-save" class="button secondary" type="button">保存单价</button>
+              </div>
+              <p id="usage-price-status" role="status"></p>
+            </div>
+            <h2 class="settings-title">按模型</h2>
+            <div id="usage-models" class="artifact-list"></div>
+            <h2 class="settings-title">最近的任务</h2>
+            <div id="usage-recent" class="artifact-list"></div>
+            <h2 class="settings-title">本机统计</h2>
+            <div id="usage-stats" class="stat-grid"></div>
+          </div>
+        </section>
+        <section id="page-integration" class="page" data-page="integration" hidden>
+          <header class="page-header">
+            <h1 class="page-title">环境自检</h1>
+            <p class="page-hint">真实跑一次版本命令；缺哪个只影响用到它的功能。</p>
+            <div class="page-actions">
+              <button id="integration-refresh" class="button secondary" type="button">重新检测</button>
+              <button id="integration-close" class="button secondary" type="button">返回工作区</button>
+            </div>
+          </header>
+          <div class="page-body"><div id="env-list" class="artifact-list"></div></div>
+        </section>
+        <section id="page-embed" class="page" data-page="embed" hidden>
+          <header class="page-header">
+            <h1 class="page-title">嵌入播放</h1>
+            <p class="page-hint">地址带上起止秒数就能只播这一段：<code>#/embed/项目编号?start=12&end=30&loop=1</code></p>
+            <div class="page-actions"><button id="embed-close" class="button secondary" type="button">返回工作区</button></div>
+          </header>
+          <div class="page-body">
+            <video id="embed-media" class="embed-media" controls preload="metadata"></video>
+            <p id="embed-info" class="panel-hint"></p>
+            <label class="studio-shift"><input id="embed-loop" type="checkbox"> 循环这一段</label>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <div id="assistant-drawer" class="assistant-drawer" aria-hidden="false">
+    <section id="queue-card" class="queue-card" hidden>
+      <header class="queue-head">
+        <h3 id="queue-title">处理队列</h3>
+        <span id="queue-summary" class="queue-summary" role="status"></span>
+        <button id="queue-toggle" class="queue-icon" type="button" aria-label="展开处理队列" aria-expanded="false" aria-controls="queue-body">+</button>
+      </header>
+      <div id="queue-body" class="queue-body" hidden>
+        <div class="queue-tools">
+          <div class="subtitle-filters" role="group" aria-label="筛选处理队列">
+            <button id="queue-filter-all" class="filter-button" type="button" aria-pressed="true">全部</button>
+            <button id="queue-filter-failed" class="filter-button" type="button" aria-pressed="false">失败</button>
+          </div>
+          <button id="queue-retry-all" class="queue-action" type="button" hidden>批量重试</button>
+        </div>
+        <div id="queue-load-error" class="queue-tools" hidden>
+          <p id="queue-load-message" class="queue-meta" role="alert"></p>
+          <button id="queue-refresh" class="queue-action" type="button">刷新队列</button>
+        </div>
+        <div id="queue-results" class="queue-results" hidden>
+          <p id="queue-result-summary" class="queue-meta" role="status"></p>
+          <ol id="queue-result-list"></ol>
+        </div>
+        <div id="queue-list" class="queue-list"></div>
+        <div class="queue-foot">
+          <button id="queue-history" class="queue-action" type="button">查看总结记录</button>
+          <button id="queue-add" class="queue-action" type="button">继续添加新内容</button>
+        </div>
+      </div>
+    </section>
+    <aside class="assistant-panel" aria-label="笔记与问答">
+        <div id="doc-tabs" class="doc-tabs" role="tablist" aria-label="总结与原文">
+          <button id="notes-tab" class="doc-tab active" type="button" role="tab" aria-selected="true">全文总结</button>
+          <button id="tab-source" class="doc-tab" type="button">原文细读</button>
+          <button id="tab-doc-highlights" class="doc-tab" type="button">高光笔记</button>
+          <button id="tab-script" class="doc-tab" type="button">字幕脚本</button>
+          <button id="tab-visualize" class="doc-tab" type="button">视觉化总结<small>Beta</small></button>
+          <button id="tab-custom-summary" class="doc-tab" type="button">自定义总结</button>
+        </div>
+      <section id="notes-panel" class="assistant-content" role="tabpanel" aria-labelledby="notes-tab">
+
+        <div id="summary-view" class="assistant-view">
+        <div id="collection-chips" class="collection-chips" aria-label="合集"></div>
+        <div class="feature-chips" aria-label="生成入口">
+          <button id="feature-ppt" class="chip feature-chip" type="button" disabled title="PPT 演示">PPT 演示<small>Beta</small></button>
+          <button id="feature-infographic" class="chip feature-chip" type="button" title="把笔记和章节排成一张长图">一图胜千言</button>
+          <button id="feature-anim" class="chip feature-chip" type="button" title="把每页截图和讲稿合成一段短视频">一图小动画</button>
+          <button id="feature-chart" class="chip feature-chip" type="button" title="导出章节时间轴 SVG">动态图表</button>
+        </div>
+        <div class="panel-toolbar">
+          <button id="toolbar-collection" class="toolbar-link" type="button" title="加入合集">添加合集</button>
+          <span class="toolbar-divider" aria-hidden="true"></span>
+          <button id="chapter-toggle" class="panel-toolbar-title toolbar-link" type="button" aria-expanded="false">目录 · 章节 <small id="chapter-count">0</small><svg class="icon chapter-chevron"><use href="#i-chevron"></use></svg></button>
+          <span class="panel-toolbar-actions">
+            <button id="copy-note" class="tool-btn" type="button"><svg class="icon"><use href="#i-copy"></use></svg>复制</button>
+            <button id="download-note" class="tool-btn" type="button"><svg class="icon"><use href="#i-download"></use></svg>下载</button>
+            <button id="export-note" class="tool-btn" type="button"><svg class="icon"><use href="#i-export"></use></svg>导出</button>
+            <button id="share-note" class="tool-btn" type="button"><svg class="icon"><use href="#i-share"></use></svg>分享</button>
+          </span>
+        </div>
+        <div id="summary-status" class="summary-status">
+          <span class="status-state"><span id="status-mark" class="status-mark">✓</span><span id="status-text">待生成</span></span>
+          <span class="status-actions">
+            <select id="thinking-effort" class="compact-select thinking-select" aria-label="思考模式" title="控制本地 Qwen4 思考强度（立即生效，无需重启模型）">
+              <option value="low" selected>中文轻思考</option>
+              <option value="high">中文深思考</option>
+              <option value="off">极速无思考</option>
+            </select>
+            <button id="status-edit" class="text-button" type="button"><svg class="icon"><use href="#i-edit"></use></svg>编辑</button>
+            <button id="status-mindmap" class="text-button" type="button"><svg class="icon"><use href="#i-layout"></use></svg>思维导图</button>
+            <button id="status-regenerate" class="text-button" type="button"><svg class="icon"><use href="#i-spark"></use></svg><span>重新总结</span></button>
+            <span id="dag-dirty-badge" class="dag-dirty-badge" hidden>待重算 0</span>
+            <button id="incremental-recompute" class="text-button" type="button" title="仅重算受字幕/章节/画面变更影响的产物，跳过未变节点">增量局部重算</button>
+          </span>
+        </div>
+        <div id="chapter-list" class="chapter-list" hidden></div>
+        <div id="visual-preview" class="visual-preview" hidden></div>
+        <div class="panel-chips" aria-label="生成工具">
+          <button id="make-deep-note" class="chip" type="button">深度笔记</button>
+          <button id="make-article" class="chip" type="button">文章</button>
+          <button id="summarize-frames" class="chip" type="button" title="发送六个抽样画面和字幕">画面摘要</button>
+          <button id="make-chapters" class="chip" type="button">章节</button>
+          <button id="make-mindmap" class="chip" type="button">导图</button>
+          <button id="make-cards" class="chip" type="button">学习卡</button>
+          <button id="jump-script" class="chip" type="button" title="跳到字幕原文">字幕脚本</button>
+          <button id="make-visual" class="chip" type="button" title="导出图文长图">视觉化总结<small>Beta</small></button>
+        </div>
+
+        <p id="job-progress" class="job-progress" hidden></p>
+        <div class="rules-row">
+          <span id="rules-text" class="rules-text">还没有记住任何要求。</span>
+          <span class="rules-actions">
+            <button id="save-rules" class="text-button" type="button">记住当前提示词</button>
+            <button id="clear-rules" class="text-button" type="button" hidden>清除</button>
+          </span>
+        </div>
+        <details id="reasoning-panel" class="reasoning-panel">
+          <summary><span class="reasoning-title"><span class="reasoning-dot" aria-hidden="true"></span><span id="reasoning-summary-label">深度思考过程</span></span><span id="reasoning-meta" class="reasoning-meta"></span></summary>
+          <div id="reasoning-text" class="reasoning-text panel-hint">当前模型没有返回推理过程。切换至支持思考链的模型（如本地 Qwen4、DeepSeek-R1 / deepseek-reasoner）后，总结时会在此实时展示思考过程。</div>
+        </details>
+        <div id="notes-result" class="assistant-results"></div>
+        <div class="followup-row">
+          <input id="followup-input" maxlength="2000" placeholder="继续提要求…例如「再压缩到 8 条」「把公式单独列出来」" autocomplete="off">
+          <button id="followup-send" class="button primary" type="button">重新生成</button>
+        </div>
+        <div id="learning-results"></div>
+      
+        </div>
+        <div id="visualize-view" class="assistant-view" hidden>
+          <div class="view-tools"><span class="view-title">视觉化总结</span><span id="visualize-meta" class="view-meta"></span></div>
+          <p class="panel-hint">把笔记和章节排成一张长图（PNG），适合贴到笔记软件或直接分享。</p>
+          <div class="record-controls"><button id="visualize-run" class="button primary" type="button">生成并导出长图</button><button id="visualize-chart" class="button secondary" type="button">导出章节时间轴</button></div>
+        </div>
+        <div id="highlights-view" class="assistant-view" hidden>
+          <div class="view-tools">
+            <span class="view-title">高光笔记</span>
+            <label class="studio-check"><input id="highlight-select-all" type="checkbox"> 全选</label>
+            <span id="highlight-picked-tools" class="highlight-picked-tools" hidden>
+              <button id="highlight-copy-picked" class="tool-btn" type="button">复制选中</button>
+              <button id="highlight-export-picked" class="tool-btn" type="button">导出选中</button>
+              <button id="highlight-drop-picked" class="tool-btn" type="button">取消选中</button>
+            </span>
+            <button id="highlight-copy" class="tool-btn" type="button">复制高光</button>
+            <button id="highlight-clear" class="tool-btn" type="button">全部取消</button>
+            <span id="highlight-meta" class="view-meta"></span>
+          </div>
+          <div id="highlight-body" class="script-body"></div>
+        </div>
+        <div id="source-view" class="assistant-view" hidden>
+          <div class="view-tools">
+            <span class="view-title">口播逐字稿</span>
+            <button id="source-copy" class="tool-btn" type="button">复制原文</button>
+            <button id="source-editor" class="tool-btn" type="button">去字幕工作室校对</button>
+            <span id="source-meta" class="view-meta"></span>
+          </div>
+          <div id="source-body" class="source-body"></div>
+        </div>
+        <div id="script-view" class="assistant-view" hidden>
+          <div class="view-tools">
+            <span class="view-title">字幕脚本</span>
+            <span id="script-meta" class="view-meta"></span>
+            <button id="script-speakers" class="text-button" type="button">按说话人分组</button>
+          </div>
+          <div id="script-body" class="script-body"></div>
+        </div>
+        <div id="custom-summary" class="assistant-view" hidden>
+          <form id="notes-form" class="assistant-form">
+            <div class="field-heading"><label for="notes-prompt">自定义提示词</label><button id="save-prompt" class="text-button save-prompt" type="button" hidden>保存</button></div>
+            <div class="preset-row">
+              <select id="preset-select" aria-label="提示词预设"><option value="">选择预设…</option></select>
+              <button id="preset-apply" class="text-button" type="button">套用</button>
+              <button id="preset-save" class="text-button" type="button">存为预设</button>
+              <button id="preset-delete" class="text-button" type="button" hidden>删除</button>
+            </div>
+            <textarea id="notes-prompt" rows="3" maxlength="18000" spellcheck="false" placeholder="概括主要内容，列出可以复用的要点。"></textarea>
+            <div class="summary-options" aria-label="总结参数">
+              <label>条数 <input id="summary-count" type="number" min="3" max="15" step="1" value="5"></label>
+              <label>详细度 <select id="summary-detail"><option value="short">精简</option><option value="normal" selected>适中</option><option value="long">详细</option></select></label>
+              <label>大纲 <select id="summary-outline"><option value="1" selected>单层</option><option value="2">两级</option></select></label>
+              <label class="summary-check"><input id="summary-emoji" type="checkbox"> emoji</label>
+              <label>语言 <input id="summary-language" maxlength="40" placeholder="中文"></label>
+            </div>
+            <button id="generate-notes" class="button primary generate-button" type="submit"><svg class="icon"><use href="#i-spark"></use></svg><span>生成笔记</span></button>
+          </form>
+          <div id="custom-summary-chips" class="custom-summary-chips" hidden></div>
+          <div id="custom-summary-output" class="note-body" hidden></div>
+        </div>
+      </section>
+      <p id="assistant-notice" class="assistant-notice" role="status"></p>
+    </aside>
+    </div>
+    <nav id="edge-rail" class="edge-rail" aria-label="右栏工具">
+      <div class="edge-rail-inner">
+        <button id="rail-ai" class="edge-button active" type="button" aria-pressed="true"><svg class="icon"><use href="#i-spark"></use></svg><span>AI 解读</span></button>
+        <button id="rail-custom" class="edge-button" type="button"><svg class="icon"><use href="#i-layout"></use></svg><span>自定义</span></button>
+        <button id="rail-learn" class="edge-button" type="button"><svg class="icon"><use href="#i-check"></use></svg><span>学习</span></button>
+        <button id="rail-make" class="edge-button" type="button"><svg class="icon"><use href="#i-edit"></use></svg><span>创作</span></button>
+      </div>
+      <div class="edge-rail-foot"><button id="rail-help" class="edge-help" type="button" title="打开内置示例">?</button></div>
+    </nav>
+  </div>
+  <div id="mobile-scrim" class="mobile-scrim" hidden></div>
+
+  <dialog id="queue-retry-dialog" aria-labelledby="queue-retry-heading" aria-describedby="queue-retry-scope queue-retry-cost">
+    <form id="queue-retry-form">
+      <div class="dialog-heading"><h2 id="queue-retry-heading">确认批量重试</h2></div>
+      <p id="queue-retry-scope" class="panel-hint"></p>
+      <p id="queue-retry-cost" class="panel-hint"></p>
+      <ol id="queue-retry-items" class="queue-retry-items"></ol>
+      <div class="dialog-actions">
+        <button id="queue-retry-cancel" class="button secondary" type="button" autofocus>取消</button>
+        <button class="button primary" type="submit">确认重试</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="edit-dialog">
+    <form id="edit-form">
+      <div class="dialog-heading"><h2 id="edit-heading">编辑</h2><button class="icon-button" type="button" data-close-dialog aria-label="关闭"><svg class="icon"><use href="#i-close"></use></svg></button></div>
+      <div id="edit-fields" class="edit-fields"></div>
+      <p id="edit-error" class="edit-error" role="alert"></p>
+      <div class="dialog-actions"><button class="button secondary" type="button" data-close-dialog>取消</button><button id="apply-edit" class="button primary" type="submit">保存</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="compose-dialog">
+    <div class="dialog-heading"><h2>导出内容</h2><button id="compose-close" class="icon-button" type="button" aria-label="关闭"><svg class="icon"><use href="#i-close"></use></svg></button></div>
+    <p class="panel-hint">勾选要写进文件的部分；没有内容的部分是灰的。</p>
+    <div id="compose-blocks" class="compose-blocks"></div>
+    <div class="compose-options">
+      <label class="studio-check"><input id="compose-strip" type="checkbox"> 去掉总结里的 [mm:ss] 时间戳</label>
+      <label class="studio-check"><input id="compose-transcript-time" type="checkbox" checked> 字幕列表带时间戳</label>
+    </div>
+    <pre id="compose-preview" class="compose-preview" hidden></pre>
+    <p id="compose-status" class="panel-hint"></p>
+    <div id="compose-obsidian-link" hidden>
+      <div class="edit-fields">
+        <label>Obsidian URI <input id="compose-obsidian-uri" type="text" readonly spellcheck="false"></label>
+      </div>
+      <p id="compose-obsidian-status" class="panel-hint" role="status"></p>
+      <button id="compose-obsidian-copy" class="button secondary" type="button">复制 URI</button>
+    </div>
+    <div class="dialog-actions">
+      <button id="compose-copy" class="button secondary" type="button">复制 Markdown</button>
+      <button id="compose-preview-toggle" class="button secondary" type="button">预览</button>
+      <button id="compose-deliver-notion" class="button secondary" type="button">投递 Notion</button>
+      <button id="compose-deliver-obsidian" class="button secondary" type="button">生成 Obsidian 链接</button>
+      <button id="compose-deliver-webhook" class="button secondary" type="button">发 Webhook</button>
+      <button id="compose-save" class="button primary" type="button">保存 .md</button>
+    </div>
+  </dialog>
+
+  <dialog id="pan-captcha-dialog" aria-labelledby="pan-captcha-heading">
+    <form id="pan-captcha-form">
+      <div class="dialog-heading"><h2 id="pan-captcha-heading">网盘安全验证</h2></div>
+      <p id="pan-captcha-prompt" class="panel-hint"></p>
+      <img id="pan-captcha-img" class="pan-captcha-img" alt="验证码">
+      <div class="edit-fields">
+        <label>验证码 <input id="pan-captcha-input" maxlength="32" autocomplete="off" placeholder="请输入图片中的字符"></label>
+      </div>
+      <div class="dialog-actions">
+        <button id="pan-captcha-cancel" class="button secondary" type="button">取消</button>
+        <button id="pan-captcha-submit" class="button primary" type="button">提交</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="drag-rail" class="drag-handle" title="拖动调整左栏宽度，双击复位"></div>
+  <div id="drag-assistant" class="drag-handle" title="拖动调整右栏宽度，双击复位"></div>
+</body>
+</html>

@@ -1,0 +1,13 @@
+﻿'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const index = require('../cue-index.js');
+test('空索引', () => assert.equal(index.build([]).size(), 0));
+test('异常输入', () => assert.equal(index.build(null), null));
+test('无效区间输入', () => assert.equal(index.build([{start: NaN, end: 1}]), null));
+test('不重叠命中', () => { const a = [{start:0,end:1},{start:2,end:3}]; assert.equal(index.build(a).locate(2.5), a[1]); });
+test('半开区间', () => assert.equal(index.build([{start:0,end:1}]).locate(1), null));
+test('重叠优先原数组顺序', () => { const a = [{start:5,end:10},{start:0,end:10}]; assert.equal(index.build(a).locate(6), a[0]); });
+test('无效时间', () => assert.equal(index.build([]).locate(NaN), null));
+test('空区间不遮挡有效区间', () => { const a = [{start:1,end:3},{start:1,end:1}]; assert.equal(index.build(a).locate(1), a[0]); });
+test('随机对拍 200 组', () => { let seed=9; const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296); for(let k=0;k<200;k++){ const a=Array.from({length:30},()=>{const start=Math.floor(rnd()*30); return {start,end:start+Math.floor(rnd()*8)};}); const x=index.build(a); for(let j=0;j<30;j++){ const t=rnd()*35; assert.equal(x.locate(t),a.find(c=>c.start<=t&&t<c.end)||null); } } });

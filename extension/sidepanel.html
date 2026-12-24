@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>片刻 · 浏览器助手</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <header class="header">
+    <div class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <strong>片刻助手</strong>
+    </div>
+    <span id="conn-badge" class="badge">未连接</span>
+  </header>
+
+  <main class="stack">
+    <details id="conn-card" class="card" open>
+      <summary class="card-title">连接片刻桌面端</summary>
+      <div class="card-body">
+        <label class="field">
+          <span>连接地址或令牌（片刻「设置 → 复制扩展/本机地址」）</span>
+          <input id="conn-input" type="text" placeholder="http://127.0.0.1:7621/?t=…" autocomplete="off">
+        </label>
+        <div class="row">
+          <label class="field port-field">
+            <span>端口</span>
+            <input id="conn-port" type="number" min="1" max="65535" value="7621">
+          </label>
+          <button id="conn-save" class="btn primary" type="button">连接</button>
+          <button id="open-web" class="btn secondary" type="button" hidden>打开网页版</button>
+        </div>
+        <p id="conn-hint" class="hint">请确保桌面版「片刻」正在运行。</p>
+      </div>
+    </details>
+
+    <section class="card">
+      <div class="card-head">
+        <span class="card-title">当前标签页</span>
+        <span id="tab-kind" class="badge subtle">检测中</span>
+      </div>
+      <p id="tab-title" class="tab-title">正在读取当前标签页…</p>
+      <p id="tab-url" class="tab-url"></p>
+      <div class="row">
+        <button id="tab-refresh" class="btn secondary small" type="button">刷新页面信息</button>
+      </div>
+    </section>
+
+    <section id="media-actions" class="card" hidden>
+      <span class="card-title">视频 / 播客导入</span>
+      <label id="subs-only-row" class="check">
+        <input id="subs-only" type="checkbox">
+        <span>仅导入字幕（极速，可稍后按需下载视频）</span>
+      </label>
+      <div class="row">
+        <button id="quick-summary-btn" class="btn primary" type="button">⚡ 秒拉字幕并总结</button>
+        <button id="import-media-btn" class="btn secondary" type="button">导入当前链接</button>
+        <button id="cancel-import-btn" class="btn secondary" type="button" hidden>取消</button>
+      </div>
+      <div id="collection-box" class="collection-box" hidden>
+        <div id="collection-views" class="ep-tabs" hidden></div>
+        <p id="collection-meta" class="hint"></p>
+        <div class="row">
+          <button id="col-all" class="btn secondary small" type="button">全选</button>
+          <button id="col-invert" class="btn secondary small" type="button">反选</button>
+          <button id="col-import" class="btn secondary small" type="button">导入选中集</button>
+          <button id="col-quick-summary" class="btn primary small" type="button">⚡ 批量秒拉字幕并总结</button>
+        </div>
+        <div id="collection-list" class="collection-list"></div>
+      </div>
+    </section>
+
+    <details id="batch-paste-card" class="card">
+      <summary class="card-title">批量粘贴多个视频链接</summary>
+      <div class="card-body">
+        <label class="field">
+          <span>支持换行、空格或分享文案（自动提取去重有效视频链接）</span>
+          <textarea id="batch-urls-input" rows="4" placeholder="https://www.bilibili.com/video/BV1...&#10;https://www.youtube.com/watch?v=..."></textarea>
+        </label>
+        <label class="check">
+          <input id="batch-subs-only" type="checkbox" checked>
+          <span>仅导入字幕（极速，可稍后按需下载视频）</span>
+        </label>
+        <label class="check">
+          <input id="batch-auto-summary" type="checkbox">
+          <span>导入后自动 AI 总结</span>
+        </label>
+        <div class="row">
+          <button id="batch-paste-btn" class="btn primary" type="button">批量导入</button>
+          <span id="batch-url-count" class="hint"></span>
+        </div>
+      </div>
+    </details>
+
+    <section id="web-actions" class="card">
+      <span class="card-title">网页 / 已登录页面</span>
+      <div class="col">
+        <button id="web-url-summarize" class="btn secondary" type="button">抓取公开网址并总结</button>
+        <button id="push-dom-project" class="btn primary" type="button">推送已登录页正文 → 导入为项目</button>
+        <button id="push-dom-summarize" class="btn secondary" type="button">推送已登录页正文 → 直接总结</button>
+      </div>
+      <p class="hint">需要登录的公众号、知乎、飞书或付费文章页，点「推送已登录页正文」直接从当前浏览器提取文本。</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <span class="card-title">实时进度</span>
+        <span id="sse-state" class="hint">未订阅</span>
+      </div>
+      <div id="progress-wrap" class="progress-wrap" hidden>
+        <div class="progress-bar"><div id="progress-fill" class="progress-fill"></div></div>
+        <p id="progress-text" class="progress-text"></p>
+      </div>
+      <div id="log-list" class="log-list"></div>
+    </section>
+
+    <section id="result-card" class="card" hidden>
+      <div class="card-head">
+        <span class="card-title">最新结果</span>
+        <button id="copy-result" class="btn secondary small" type="button">复制</button>
+      </div>
+      <div id="result-ep-tabs" class="ep-tabs" hidden></div>
+      <div id="result-output" class="result-output"></div>
+    </section>
+  </main>
+
+  <script src="client.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

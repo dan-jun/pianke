@@ -1,0 +1,27 @@
+node_modules/
+__pycache__/
+*.pyc
+.stage/
+runs/
+debug.log
+*.log
+.codex/
+production/runtime/
+build/
+.agents/
+.specify/
+specs/
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+*.bak
+*.tmp
+*.swp
+playwright-report/
+test-results/
+
+# environment-specific test artifacts
+%SystemDrive%/
+NVIDIA Corporation/

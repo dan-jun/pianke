@@ -1,0 +1,47 @@
+#!/usr/bin/env sh
+# 片刻仓库提交前快检：敏感文件/密钥模式 + 暂存区 JS 语法。
+# 启用：git config core.hooksPath .githooks
+# 完整测试在 CI / 手动 node --test tests/。
+set -eu
+
+# core.quotePath=false：中文路径不被转义成 "..."，否则结尾匹配会失效。
+staged="$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR || true)"
+if [ -z "$staged" ]; then
+  exit 0
+fi
+
+# 1) 敏感文件（放行 .env.example / .sample / .template）
+sensitive="$(printf '%s\n' "$staged" | grep -E '(^|/)(\.env(\..*)?|.*\.(pem|key|p12))$' | grep -Ev '(^|/)\.env\.(example|sample|template)$' || true)"
+if [ -n "$sensitive" ]; then
+  echo 'Blocked: sensitive env/key file is staged:' >&2
+  printf '%s\n' "$sensitive" >&2
+  echo 'Remove it from the commit or get explicit approval.' >&2
+  exit 1
+fi
+
+# 2) 粗略密钥模式（仅检查新增行）
+if git diff --cached -U0 | grep -Eq '^\+.*(sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|ghp_[A-Za-z0-9]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'; then
+  echo 'Blocked: possible secret in staged diff. Check and remove it.' >&2
+  exit 1
+fi
+
+# 3) 暂存区内的 JS/CJS/MJS 语法检查（检查 index 内容，而非工作区文件）
+if command -v node >/dev/null 2>&1; then
+  printf '%s\n' "$staged" | grep -E '\.(c|m)?js$' | while IFS= read -r f; do
+    if [ "${f##*.}" = "mjs" ]; then
+      if ! git show ":$f" | node --check --input-type=module -; then
+        echo "Blocked: syntax check failed: $f" >&2
+        exit 1
+      fi
+    else
+      if ! git show ":$f" | node --check -; then
+        echo "Blocked: syntax check failed: $f" >&2
+        exit 1
+      fi
+    fi
+  done
+else
+  echo 'WARN: node not found; skipped syntax check.' >&2
+fi
+
+echo 'pre-commit: secret scan + staged JS syntax check passed.'

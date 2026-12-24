@@ -1,0 +1,22 @@
+{
+  "name": "pianke-desktop",
+  "version": "0.1.0",
+  "description": "A local Windows desktop workspace for video notes, subtitles, and AI-assisted learning",
+  "main": "main.cjs",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/",
+    "bench": "node bench/run-bench.cjs",
+    "package": "electron-packager . Pianke --platform=win32 --arch=x64 --out=build --asar.unpack=\"*_worker.py\" --asar.unpackDir=vendor --icon=pianke.ico --ignore=\"^[\\\\/](runs|tests|\\.stage|__pycache__|\\.codex|\\.specify|specs|bench|docs|build)([\\\\/]|$)\" --overwrite"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.0",
+    "electron": "44.13.3",
+    "jsdom": "^31.0.1"
+  }
+}
