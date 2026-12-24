@@ -372,7 +372,7 @@ async function exercise() {
     await page.locator('#preset-select').selectOption({ label: '网课笔记（通用）' });
     await page.locator('#preset-apply').click();
     const appliedPrompt = await page.locator('#notes-prompt').inputValue();
-    assert.match(appliedPrompt, /宁多勿少/, 'Applying a preset must fill the prompt box');
+    assert.match(appliedPrompt, /便于复习的结构化笔记/, 'Applying a preset must fill the prompt box');
     // Restore the prompt the later steps expect.
     await page.locator('#notes-prompt').fill('按时间整理');
     // The per-run model picker overrides the configured model for one call.

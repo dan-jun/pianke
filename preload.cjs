@@ -7,7 +7,7 @@ const invoke = name => async (...args) => {
 };
 
 const channels = [
-  'list', 'collections', 'modelStatus', 'saveModelSettings', 'probeModels', 'importFiles', 'importBatch',
+  'list', 'collections', 'modelStatus', 'saveModelSettings', 'testModelConnection', 'onboardingStatus', 'saveOnboardingState', 'probeModels', 'importFiles', 'importBatch',
   'beginRecording', 'appendRecording', 'finishRecording', 'displaySources', 'selectDisplaySource',
   'burnSubtitles', 'pptxStatus', 'envStatus', 'exportPptx', 'visualPreview', 'exportInfographic', 'exportChart', 'exportAnim', 'createPhotoStory', 'pickImages', 'watchList', 'watchAdd', 'workspaceSettings', 'chooseDownloadDir', 'resetDownloadDir', 'chooseCookiesFile', 'clearCookiesFile', 'loginSiteCookies', 'watchRemove',
   'removeProject', 'probeOnline', 'importOnline', 'importOnlineBatch', 'downloadProjectMedia', 'importPodcast', 'importPdf', 'importTextProject', 'cancelOnline', 'update', 'generate', 'batchGenerate', 'subtitleCoverage', 'promptRules', 'speakerGroups', 'savePromptRules', 'promptPresets', 'savePromptPreset', 'deletePromptPreset', 'askFrame', 'summarizeFrames',
@@ -20,7 +20,7 @@ const channels = [
   'usageSummary', 'saveUsagePrices',
   'askProjects', 'agent', 'createPodcast', 'savePodcast', 'exportPodcast', 'cancelPodcast', 'generateLearning', 'updateFlashcard', 'jobList', 'jobRetry',
   'incrementalRecompute', 'dagStatus',
-  'translate', 'setTranslationTrack', 'removeTranslationTrack', 'importSubtitleTrack', 'deleteCustomSummary', 'transcribe', 'ocrSubtitles', 'translateVision', 'courseware', 'annotation', 'saveFrame', 'saveClip', 'exportAudio', 'saveComposed', 'setTranscribeOptions', 'pickWhisperDir',
+  'translate', 'setTranslationTrack', 'removeTranslationTrack', 'importSubtitleTrack', 'deleteCustomSummary', 'listVersions', 'diffVersion', 'restoreVersion', 'deleteVersion', 'transcribe', 'ocrSubtitles', 'translateVision', 'courseware', 'annotation', 'saveFrame', 'saveClip', 'exportAudio', 'saveComposed', 'setTranscribeOptions', 'pickWhisperDir',
   'productionOpen', 'productionCreate', 'productionSave', 'productionClone', 'productionSelect',
   'productionStart', 'productionJob', 'productionExport', 'exportFile', 'exportAllSubtitles', 'exportSubtitlesBatch', 'studioCompute', 'proofread', 'subtitleFile', 'composeProject', 'demo', 'exportList', 'exportOpen', 'tagList', 'tagRename', 'tagDelete', 'searchLibrary', 'setActiveProject', 'openCapture', 'mergeProjects', 'polishText', 'saveText', 'summarizeWeb',
   'webSearch', 'searchStatus', 'saveSearchSettings', 'deliveryStatus', 'saveDeliverySettings', 'deliverNote', 'openExternal', 'vaultStatus', 'vaultChoose', 'vaultClear', 'exportVault',

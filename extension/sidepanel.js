@@ -1,7 +1,13 @@
 'use strict';
 
 (function () {
-  const { parseConnectionInput, classifyPageUrl, parseBatchUrls, buildCollectionViews, formatSseEvent, splitTextWithTimestamps, createPiankeClient } = window.PiankeExtClient;
+  const {
+    AI_PLATFORM_PRESETS = [],
+    parseConnectionInput, classifyPageUrl, parseBatchUrls, buildCollectionViews,
+    formatSseEvent, splitTextWithTimestamps, formatSeconds,
+    parseBiliFavFolders, parseBiliFavResources, filterFavEntries,
+    createPiankeClient
+  } = window.PiankeExtClient;
   const STORAGE_KEY = 'pianke_ext_connection';
 
   const $ = id => document.getElementById(id);
@@ -18,6 +24,9 @@
   let tabEpoch = 0;
   let lastSavedConn = null;
   let batchCancelled = false;
+  let favFolders = [];
+  let favEntries = [];
+  let activeFavFolderTitle = 'B站收藏夹';
 
   function appendLog(text) {
     const host = $('log-list');
@@ -55,6 +64,9 @@
     $('col-invert').disabled = nextBusy;
     for (const btn of $('collection-views').querySelectorAll('button')) btn.disabled = nextBusy;
     if ($('batch-paste-btn')) $('batch-paste-btn').disabled = nextBusy;
+    if ($('fav-load-btn')) $('fav-load-btn').disabled = nextBusy;
+    if ($('fav-import-btn')) $('fav-import-btn').disabled = nextBusy;
+    if ($('fav-summary-btn')) $('fav-summary-btn').disabled = nextBusy;
     $('web-url-summarize').disabled = nextBusy;
     $('push-dom-project').disabled = nextBusy;
     $('push-dom-summarize').disabled = nextBusy;
@@ -245,6 +257,7 @@
       connBadge.className = 'badge ok';
       connHint.textContent = `已连接片刻本机服务（端口 ${parsed.port}）`;
       $('open-web').hidden = false;
+      if ($('open-desktop-settings')) $('open-desktop-settings').hidden = false;
       $('conn-card').open = false;
       if (persist) {
         await chrome.storage.local.set({ [STORAGE_KEY]: { rawInput, port: parsed.port } });
@@ -260,6 +273,7 @@
       connBadge.className = 'badge err';
       connHint.textContent = error.message || '无法连接片刻，请确认片刻已打开。';
       $('open-web').hidden = true;
+      if ($('open-desktop-settings')) $('open-desktop-settings').hidden = true;
       return false;
     }
   }
@@ -289,6 +303,10 @@
     $('subs-only-row').hidden = info.kind === 'podcast';
     $('web-actions').hidden = !isHttp;
     $('import-media-btn').textContent = info.kind === 'podcast' ? '导入播客音频' : '导入完整视频';
+    if ($('fav-card')) {
+      $('fav-card').hidden = !info.isBilibili;
+      if (!info.isBilibili && $('fav-body')) $('fav-body').hidden = true;
+    }
   }
 
   function renderCollectionView(view) {
@@ -405,6 +423,262 @@
   $('conn-save').addEventListener('click', () => {
     void connectWith($('conn-input').value, $('conn-port').value);
   });
+
+  $('conn-test')?.addEventListener('click', async () => {
+    const hint = $('conn-hint');
+    hint.textContent = '正在测试片刻桌面端连接与模型配置…';
+    try {
+      const parsed = parseConnectionInput($('conn-input').value, $('conn-port').value);
+      if (!parsed.token) throw new Error('请填写包含令牌（?t=…）的完整地址。');
+      const probeClient = createPiankeClient({
+        baseUrl: parsed.baseUrl,
+        token: parsed.token,
+        fetchImpl: (...args) => window.fetch(...args)
+      });
+      const started = Date.now();
+      await probeClient.ping();
+      await probeClient.invoke('lanStatus');
+      const ms = await probeClient.invoke('modelStatus').catch(() => null);
+      const latency = Math.max(1, Date.now() - started);
+      const modelDesc = ms?.configured
+        ? ` · 桌面模型已就绪（${ms.provider} / ${ms.model || '默认'}）`
+        : ' · 桌面端尚未配置 AI 模型密钥';
+      hint.textContent = `✓ 连接正常（端口 ${parsed.port}，${latency} ms）${modelDesc}`;
+      appendLog(hint.textContent);
+    } catch (error) {
+      hint.textContent = `✗ 连接测试失败：${error.message || '请确认片刻桌面端正在运行。'}`;
+      appendLog(hint.textContent);
+    }
+  });
+
+  function renderAiPresetDetail() {
+    const sel = $('ai-preset-select');
+    const detail = $('ai-preset-detail');
+    const localBtn = $('ai-preset-test-local');
+    if (!sel || !detail) return;
+    const preset = AI_PLATFORM_PRESETS.find(item => item.id === sel.value) || AI_PLATFORM_PRESETS[0];
+    if (!preset) return;
+    detail.textContent = `地址：${preset.baseUrl} ｜ 推荐文本：${preset.textModel} ｜ 视觉：${preset.visionModel}。${preset.note}`;
+    if (localBtn) localBtn.hidden = !preset.local;
+  }
+
+  if ($('ai-preset-select') && AI_PLATFORM_PRESETS.length) {
+    for (const preset of AI_PLATFORM_PRESETS) {
+      const opt = document.createElement('option');
+      opt.value = preset.id;
+      opt.textContent = preset.name;
+      $('ai-preset-select').append(opt);
+    }
+    $('ai-preset-select').addEventListener('change', renderAiPresetDetail);
+    renderAiPresetDetail();
+  }
+
+  $('ai-preset-test-local')?.addEventListener('click', async () => {
+    const preset = AI_PLATFORM_PRESETS.find(item => item.id === $('ai-preset-select')?.value);
+    if (!preset?.local) return;
+    const detail = $('ai-preset-detail');
+    detail.textContent = `正在探测本机接口 ${preset.baseUrl}/models …`;
+    try {
+      const res = await window.fetch(preset.baseUrl + '/models', { method: 'GET' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const payload = await res.json();
+      const names = [
+        ...(Array.isArray(payload?.data) ? payload.data.map(x => x?.id) : []),
+        ...(Array.isArray(payload?.models) ? payload.models.map(x => x?.name || x?.model) : [])
+      ].filter(Boolean);
+      detail.textContent = names.length
+        ? `✓ 本机服务在线，发现 ${names.length} 个模型：${names.slice(0, 4).join('、')}`
+        : '✓ 本机服务在线（未列出模型名，请在桌面端手动填写）';
+    } catch (error) {
+      detail.textContent = `✗ 无法连接本机模型服务（${preset.baseUrl}）：${error.message || '请确认服务已启动'}`;
+    }
+  });
+
+  $('open-desktop-settings')?.addEventListener('click', () => {
+    if (!client) return;
+    const url = `${client.baseUrl}/?t=${encodeURIComponent(client.token)}#/settings`;
+    chrome.tabs.create({ url });
+  });
+
+  function renderFavList() {
+    const list = $('fav-list');
+    if (!list) return;
+    list.replaceChildren();
+    const filtered = filterFavEntries(favEntries, $('fav-filter-input')?.value || '');
+    if (!filtered.length) {
+      const empty = document.createElement('p');
+      empty.className = 'hint';
+      empty.textContent = favEntries.length ? '没有匹配筛选条件的视频。' : '当前收藏夹暂无可导入视频。';
+      list.append(empty);
+      return;
+    }
+    filtered.forEach((entry, index) => {
+      const label = document.createElement('label');
+      label.className = 'collection-item';
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.dataset.url = entry.url;
+      check.dataset.title = entry.title;
+      check.checked = index < 3;
+      const span = document.createElement('span');
+      const dur = entry.duration ? ` · ${formatSeconds(entry.duration)}` : '';
+      const up = entry.author ? ` · ${entry.author}` : '';
+      span.textContent = `${entry.title}${up}${dur}`;
+      label.append(check, span);
+      list.append(label);
+    });
+  }
+
+  async function readBiliFavInTab(mediaId = '') {
+    if (!currentTab.id || !chrome?.scripting?.executeScript) {
+      throw new Error('当前标签页无法读取收藏夹。');
+    }
+    const results = await chrome.scripting.executeScript({
+      target: { tabId: currentTab.id },
+      args: [mediaId],
+      func: async requestedMediaId => {
+        const out = { foldersPayload: null, resourcesPayload: null, domEntries: [], error: '' };
+        try {
+          const urlParams = new URLSearchParams(location.search);
+          const fidFromUrl = requestedMediaId || urlParams.get('fid') || '';
+          const midMatch = /^\/(\d+)/.exec(location.pathname);
+          let uid = midMatch ? midMatch[1] : '';
+          if (!uid) {
+            const navRes = await fetch('https://api.bilibili.com/x/web-interface/nav', { credentials: 'include' });
+            const navJson = await navRes.json().catch(() => null);
+            if (navJson?.code === 0 && navJson?.data?.mid) uid = String(navJson.data.mid);
+          }
+          if (uid) {
+            const fRes = await fetch(`https://api.bilibili.com/x/v3/fav/folder/created/list-all?up_mid=${encodeURIComponent(uid)}`, { credentials: 'include' });
+            out.foldersPayload = await fRes.json().catch(() => null);
+          }
+          const targetFid = fidFromUrl || String(out.foldersPayload?.data?.list?.[0]?.id || '');
+          if (targetFid) {
+            const rRes = await fetch(`https://api.bilibili.com/x/v3/fav/resource/list?media_id=${encodeURIComponent(targetFid)}&pn=1&ps=40`, { credentials: 'include' });
+            out.resourcesPayload = await rRes.json().catch(() => null);
+          }
+        } catch (err) {
+          out.error = err?.message || '读取 B 站收藏夹接口失败';
+        }
+        // DOM 兜底：若接口受限或未登录，直接从当前已打开的收藏夹页面提取视频卡片
+        const seen = new Set();
+        for (const a of document.querySelectorAll('a[href*="/video/BV"]')) {
+          const m = /(BV[0-9A-Za-z]+)/.exec(a.getAttribute('href') || '');
+          if (!m) continue;
+          const bvid = m[1];
+          const url = `https://www.bilibili.com/video/${bvid}`;
+          if (seen.has(url)) continue;
+          const title = (a.getAttribute('title') || a.textContent || '').trim();
+          if (!title || title.length < 2) continue;
+          seen.add(url);
+          out.domEntries.push({ bvid, url, title, author: '', duration: 0 });
+        }
+        return out;
+      }
+    });
+    return results?.[0]?.result || { foldersPayload: null, resourcesPayload: null, domEntries: [], error: '' };
+  }
+
+  async function loadBiliFavorites(mediaId = '') {
+    if (!currentTab.info.isBilibili) return;
+    $('fav-status').textContent = '正在读取 B 站收藏夹…';
+    try {
+      const raw = await readBiliFavInTab(mediaId);
+      const folders = parseBiliFavFolders(raw.foldersPayload);
+      if (folders.length && !mediaId) {
+        favFolders = folders;
+        const sel = $('fav-folder-select');
+        sel.replaceChildren();
+        for (const folder of folders) {
+          const opt = document.createElement('option');
+          opt.value = folder.id;
+          opt.textContent = `${folder.title} (${folder.count})`;
+          sel.append(opt);
+        }
+      }
+      const parsed = parseBiliFavResources(raw.resourcesPayload);
+      if (parsed.entries.length) {
+        favEntries = parsed.entries;
+        activeFavFolderTitle = parsed.title || 'B站收藏夹';
+        $('fav-status').textContent = `已读取「${activeFavFolderTitle}」共 ${favEntries.length} 个视频${parsed.hasMore ? '（当前展示前 40 个）' : ''}`;
+      } else if (raw.domEntries?.length) {
+        favEntries = raw.domEntries;
+        activeFavFolderTitle = 'B站收藏夹';
+        $('fav-status').textContent = `已从当前页面提取 ${favEntries.length} 个收藏视频（接口未返回列表时自动走页面提取）`;
+      } else {
+        favEntries = [];
+        const apiCode = raw.resourcesPayload?.code ?? raw.foldersPayload?.code;
+        $('fav-status').textContent = apiCode === -101
+          ? '请先在浏览器登录 B 站账号后再读取收藏夹。'
+          : (raw.error || '未读取到收藏夹视频，请先打开你的 B 站收藏夹页面再点读取。');
+      }
+      $('fav-body').hidden = !favEntries.length && !favFolders.length;
+      renderFavList();
+    } catch (error) {
+      $('fav-status').textContent = `读取收藏夹失败：${error.message}`;
+    }
+  }
+
+  $('fav-load-btn')?.addEventListener('click', () => { void loadBiliFavorites(''); });
+  $('fav-folder-select')?.addEventListener('change', () => {
+    const fid = $('fav-folder-select').value;
+    if (fid) void loadBiliFavorites(fid);
+  });
+  $('fav-filter-input')?.addEventListener('input', renderFavList);
+  $('fav-all')?.addEventListener('click', () => {
+    for (const box of $('fav-list').querySelectorAll('input[type="checkbox"]')) box.checked = true;
+  });
+  $('fav-invert')?.addEventListener('click', () => {
+    for (const box of $('fav-list').querySelectorAll('input[type="checkbox"]')) box.checked = !box.checked;
+  });
+
+  function getCheckedFavItems() {
+    return [...$('fav-list').querySelectorAll('input[type="checkbox"]')]
+      .filter(box => box.checked && box.dataset.url)
+      .map(box => ({ url: box.dataset.url, title: box.dataset.title || '' }));
+  }
+
+  async function runFavBatch({ autoSummary = false } = {}) {
+    if (!client) { appendLog('请先连接片刻桌面端'); $('conn-card').open = true; return; }
+    if (busy) return;
+    const items = getCheckedFavItems();
+    if (!items.length) { appendLog('请至少勾选 1 个收藏视频'); return; }
+    if (items.length > 50) { appendLog(`单次最多处理 50 个收藏视频，当前选了 ${items.length} 个`); return; }
+    batchCancelled = false;
+    setBusy(true, true);
+    setProgress(autoSummary ? `正在批量拉取 ${items.length} 个收藏视频字幕…` : `正在批量导入 ${items.length} 个收藏视频…`, null, true);
+    try {
+      const result = await client.invoke('importOnlineBatch', {
+        items,
+        collectionTitle: activeFavFolderTitle || 'B站收藏夹',
+        subtitlesOnly: autoSummary ? true : Boolean($('subs-only')?.checked)
+      });
+      const created = Array.isArray(result?.created) ? result.created : [];
+      const failedCount = result?.failed?.length || 0;
+      appendLog(`收藏夹导入完成：成功 ${created.length} 个` + (failedCount ? `，失败 ${failedCount} 个` : ''));
+      if (autoSummary && created.length) {
+        const { summaries, withSubsCount, genFailed } = await summarizeCreatedProjects(created, { checkEpoch: false });
+        if (summaries.length) {
+          setProgress(`收藏夹批量总结完成（${summaries.length}/${withSubsCount} 个）`, 100, true);
+          appendLog(`收藏夹总结完成：${summaries.length} 个` + (genFailed ? `，${genFailed} 个失败` : ''));
+          showBatchResults(summaries);
+        } else {
+          setProgress(`收藏夹导入完成（${created.length} 个）`, 100, true);
+          appendLog('已导入项目，但未提取到可用字幕');
+        }
+      } else {
+        setProgress(`收藏夹导入完成（${created.length} 个）`, 100, true);
+      }
+    } catch (error) {
+      setProgress('', null, false);
+      appendLog(`收藏夹处理失败：${error.message}`);
+    } finally {
+      setBusy(false, false);
+    }
+  }
+
+  $('fav-import-btn')?.addEventListener('click', () => { void runFavBatch({ autoSummary: false }); });
+  $('fav-summary-btn')?.addEventListener('click', () => { void runFavBatch({ autoSummary: true }); });
 
   $('open-web').addEventListener('click', () => {
     if (!client) return;

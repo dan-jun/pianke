@@ -134,7 +134,7 @@
       <button id="demo-project" class="demo-project" type="button"><span class="demo-icon"><svg class="icon"><use href="#i-play"></use></svg></span><span>打开内置示例</span><svg class="icon demo-arrow"><use href="#i-chevron"></use></svg></button>
       <div class="rail-footer">
         <p id="rail-status">本机模式 · 未连接云端</p>
-        <p class="rail-version">片刻 0.1.0</p>
+        <p class="rail-version">片刻 0.2.0</p>
       </div>
     </aside>
 
@@ -142,6 +142,14 @@
       <div id="page-host" class="page-host">
         <div id="page-content" class="page" data-page="content">
       <div id="local-model-offer" class="local-model-offer panel-hint" hidden></div>
+      <div id="onboarding-banner" class="onboarding-banner panel-hint" hidden>
+        <span id="onboarding-banner-text">初次使用片刻？可按引导检查本机环境、测试模型连接（可跳过）、体验内置示例并连接浏览器插件。</span>
+        <div class="onboarding-banner-actions">
+          <button id="onboarding-open-wizard" class="chip-btn accent" type="button">打开首次引导</button>
+          <button id="onboarding-try-demo" class="chip-btn" type="button">加载内置示例</button>
+          <button id="onboarding-dismiss" class="chip-btn" type="button">不再提示</button>
+        </div>
+      </div>
       <div id="workspace-empty" class="workspace-empty" hidden>
         <span class="empty-icon"><svg class="icon"><use href="#i-film"></use></svg></span>
         <h1>开始一个项目</h1>
@@ -537,6 +545,7 @@
               <button id="studio-tool-group" class="button secondary" type="button">字幕分组</button>
               <button id="studio-tool-import" class="button secondary" type="button">导入字幕</button>
               <button id="studio-tool-proof" class="button secondary" type="button">AI 校对</button>
+              <button id="studio-tool-qc" class="button secondary" type="button">质量体检</button>
             </div>
             <div class="studio-bar-row studio-offset-row">
               <span class="studio-label">时间偏移</span>
@@ -659,6 +668,18 @@
               <p id="studio-proof-log-hint" class="studio-panel-hint" hidden>最近采纳（可以撤回）：</p>
               <div id="studio-proof-log" class="studio-proof-list"></div>
             </div>
+
+            <div id="studio-panel-qc" class="studio-panel" hidden>
+              <p class="studio-panel-hint">检查时间轴重叠、过短/过长句、单行超宽、缺译文以及术语表翻译一致性。点击任一条问题可立即跳到对应字幕句。</p>
+              <label class="studio-inline" style="display:grid;gap:4px;">术语表（可选，每行一条：原文 => 目标译文，如 Transformer => Transformer）
+                <textarea id="studio-qc-glossary" rows="3" placeholder="backpropagation => 反向传播&#10;attention => 注意力机制"></textarea>
+              </label>
+              <div class="studio-quick">
+                <button id="studio-qc-run" class="button primary" type="button">开始体检</button>
+                <span id="studio-qc-summary" class="studio-panel-hint" role="status"></span>
+              </div>
+              <div id="studio-qc-list" class="studio-burn-list"></div>
+            </div>
           </div>
           <div class="page-body">
             <div id="studio-list" class="studio-list"></div>
@@ -674,12 +695,28 @@
         <section id="page-search" class="page" data-page="search" hidden>
           <header class="page-header">
             <h1 class="page-title">全库检索</h1>
-            <p class="page-hint">搜索所有项目的字幕，命中一行就跳回原片那一刻。</p>
+            <p class="page-hint">支持关键词 BM25、本地语义 LSH 与融合检索，命中一行直接跳回原片，也可围绕命中项目跨库问答。</p>
             <div class="page-actions"><button id="search-close" class="button secondary" type="button">返回工作区</button></div>
           </header>
           <div class="page-body">
-            <label class="project-search"><span class="visually-hidden">搜索字幕</span><input id="library-query" type="search" placeholder="搜所有项目的字幕，比如「广播机制」" autocomplete="off"></label>
-            <label class="studio-shift">范围 <select id="search-scope"><option value="">全部项目</option></select></label>
+            <label class="project-search"><span class="visually-hidden">搜索字幕</span><input id="library-query" type="search" placeholder="搜所有项目的字幕或画面，比如「广播机制」" autocomplete="off"></label>
+            <div class="record-controls">
+              <label class="studio-shift">范围 <select id="search-scope"><option value="">全部项目</option></select></label>
+              <label class="studio-shift">模式
+                <select id="search-mode">
+                  <option value="bm25" selected>精确关键词（BM25）</option>
+                  <option value="hybrid">关键词 + 语义融合（离线）</option>
+                  <option value="semantic">本地语义相似（SimHash LSH）</option>
+                </select>
+              </label>
+            </div>
+            <div id="search-rag-box" class="settings-card">
+              <div class="write-toolbar">
+                <input id="search-rag-question" type="text" maxlength="2000" placeholder="跨项目 RAG 提问（自动召回当前范围/检索命中项目的相关字幕并标注时间戳来源）" autocomplete="off">
+                <button id="search-rag-ask" class="button primary" type="button">跨库提问</button>
+              </div>
+              <div id="search-rag-answer" class="panel-hint" hidden></div>
+            </div>
             <div id="library-results" class="artifact-list"></div>
           </div>
         </section>
@@ -698,6 +735,11 @@
                   <label for="model-base">接口地址</label>
                   <input id="model-base" maxlength="300" autocomplete="off" placeholder="例如 http://127.0.0.1:8080/v1（llama.cpp）或 http://127.0.0.1:11434/v1（Ollama）">
                   <div class="local-presets-row">
+                    <button id="preset-compat-siliconflow" class="chip-btn" type="button">硅基流动</button>
+                    <button id="preset-compat-zhipu" class="chip-btn" type="button">智谱 GLM</button>
+                    <button id="preset-compat-dashscope" class="chip-btn" type="button">阿里百炼</button>
+                    <button id="preset-compat-ark" class="chip-btn" type="button">火山方舟</button>
+                    <button id="preset-compat-openrouter" class="chip-btn" type="button">OpenRouter</button>
                     <button id="preset-local-llamacpp" class="chip-btn" type="button">llama.cpp (8080)</button>
                     <button id="preset-local-ollama" class="chip-btn" type="button">Ollama (11434)</button>
                     <button id="preset-local-vllm" class="chip-btn" type="button">vLLM / SGLang (8000)</button>
@@ -714,6 +756,10 @@
                 <label for="model-key">API 密钥</label><input id="model-key" type="password" maxlength="4096" autocomplete="new-password" placeholder="留空保留已保存的密钥">
                 <label class="model-clear"><input id="model-clear" type="checkbox">删除已保存的密钥</label>
                 <p id="model-hint"></p>
+                <div class="record-controls">
+                  <button id="test-text-model" class="button secondary" type="button">测试文本模型连接</button>
+                  <span id="text-test-status" class="panel-hint" role="status"></span>
+                </div>
                 <div class="model-vision-section">
                   <h3 class="settings-subtitle">视觉服务（画面问答 / 硬字幕识别 / 画面摘要）</h3>
                   <label for="vision-mode">视觉模式</label>
@@ -736,6 +782,10 @@
                     <input id="vision-key" type="password" maxlength="4096" autocomplete="new-password" placeholder="留空保留已保存的密钥；本地回环地址免填">
                     <label class="model-clear"><input id="vision-clear" type="checkbox">删除已保存的视觉密钥</label>
                     <p id="vision-hint" class="panel-hint"></p>
+                  </div>
+                  <div class="record-controls">
+                    <button id="test-vision-model" class="button secondary" type="button">测试视觉模型连接</button>
+                    <span id="vision-test-status" class="panel-hint" role="status"></span>
                   </div>
                 </div>
                 <p id="model-error" class="edit-error" role="alert"></p>
@@ -1082,14 +1132,63 @@
         </section>
         <section id="page-integration" class="page" data-page="integration" hidden>
           <header class="page-header">
-            <h1 class="page-title">环境自检</h1>
-            <p class="page-hint">真实跑一次版本命令；缺哪个只影响用到它的功能。</p>
+            <h1 class="page-title">首次引导与环境自检</h1>
+            <p class="page-hint">4 步快速上手：检查本机工具 → 配置模型（可跳过）→ 导入首个视频 → 安装浏览器插件。</p>
             <div class="page-actions">
               <button id="integration-refresh" class="button secondary" type="button">重新检测</button>
               <button id="integration-close" class="button secondary" type="button">返回工作区</button>
             </div>
           </header>
-          <div class="page-body"><div id="env-list" class="artifact-list"></div></div>
+          <div class="page-body">
+            <div id="onboarding-wizard" class="wizard-shell">
+              <div id="onboarding-stepper" class="wizard-stepper" role="tablist" aria-label="首次使用步骤">
+                <button class="wizard-pill active" type="button" data-wizard-step="1">1. 环境自检</button>
+                <button class="wizard-pill" type="button" data-wizard-step="2">2. 模型与连接</button>
+                <button class="wizard-pill" type="button" data-wizard-step="3">3. 导入首个视频</button>
+                <button class="wizard-pill" type="button" data-wizard-step="4">4. 浏览器插件</button>
+                <span id="onboarding-progress" class="page-hint"></span>
+              </div>
+
+              <section id="wizard-step-1" class="settings-card wizard-step-card">
+                <h2 class="settings-title">步骤 1 · 检查本机外部依赖</h2>
+                <p id="env-summary" class="panel-hint" role="status">正在检测本机工具…</p>
+                <p class="panel-hint">提示：如果不希望改系统 PATH，可设置环境变量 <code>PIANKE_FFMPEG</code>、<code>PIANKE_FFPROBE</code>、<code>PIANKE_YTDLP</code>、<code>PIANKE_PYTHON</code>、<code>PIANKE_PDF_PYTHON</code>、<code>PIANKE_PPTX_PYTHON</code> 指定可执行文件路径。</p>
+                <div id="env-list" class="artifact-list"></div>
+              </section>
+
+              <section id="wizard-step-2" class="settings-card wizard-step-card">
+                <h2 class="settings-title">步骤 2 · 配置模型与测试连接（可跳过）</h2>
+                <p id="wizard-model-summary" class="panel-hint" role="status">正在读取当前模型配置…</p>
+                <p class="panel-hint">没有模型密钥也可以先试用本地播放、字幕工作室、全库搜索和常规导出。需要 AI 总结/问答/识图时，再前往设置填写密钥或连接本机兼容服务。</p>
+                <div class="record-controls">
+                  <button id="wizard-open-settings" class="button primary" type="button">前往模型设置</button>
+                  <button id="wizard-test-text" class="button secondary" type="button">测试文本模型</button>
+                  <button id="wizard-test-vision" class="button secondary" type="button">测试视觉模型</button>
+                  <button id="wizard-skip-model" class="button secondary" type="button">跳过，暂不配置模型</button>
+                </div>
+                <p id="wizard-model-test-status" class="panel-hint" role="status"></p>
+              </section>
+
+              <section id="wizard-step-3" class="settings-card wizard-step-card">
+                <h2 class="settings-title">步骤 3 · 导入示例或首个视频</h2>
+                <p class="panel-hint">零素材时可先打开内置示例体验时间戳回跳、搜索与导出；也可以直接导入本地视频/字幕或从 B 站、YouTube、百度网盘批量导入。</p>
+                <div class="record-controls">
+                  <button id="wizard-open-demo" class="button primary" type="button">打开内置示例项目</button>
+                  <button id="wizard-import-local" class="button secondary" type="button">导入本地视频/字幕</button>
+                  <button id="wizard-open-new" class="button secondary" type="button">去新建导入（链接/网盘）</button>
+                </div>
+              </section>
+
+              <section id="wizard-step-4" class="settings-card wizard-step-card">
+                <h2 class="settings-title">步骤 4 · 连接 Chrome / Edge 浏览器插件并完成</h2>
+                <p id="wizard-ext-status" class="panel-hint" role="status">在 Chrome / Edge 打开扩展管理页，开启「开发人员模式」，点击「加载已解压的扩展程序」选择仓库里的 <code>extension/</code> 目录，然后粘贴下方本机扩展地址即可在 B 站/YouTube 页面自动悬浮总结。</p>
+                <div class="record-controls">
+                  <button id="wizard-copy-ext-url" class="button secondary" type="button">复制扩展/本机连接地址</button>
+                  <button id="wizard-complete" class="button primary" type="button">完成首次引导</button>
+                </div>
+              </section>
+            </div>
+          </div>
         </section>
         <section id="page-embed" class="page" data-page="embed" hidden>
           <header class="page-header">
@@ -1175,11 +1274,20 @@
               <option value="off">极速无思考</option>
             </select>
             <button id="status-edit" class="text-button" type="button"><svg class="icon"><use href="#i-edit"></use></svg>编辑</button>
+            <button id="status-history" class="text-button" type="button" title="查看、对比并恢复旧版笔记或学习卡">版本历史</button>
             <button id="status-mindmap" class="text-button" type="button"><svg class="icon"><use href="#i-layout"></use></svg>思维导图</button>
             <button id="status-regenerate" class="text-button" type="button"><svg class="icon"><use href="#i-spark"></use></svg><span>重新总结</span></button>
             <span id="dag-dirty-badge" class="dag-dirty-badge" hidden>待重算 0</span>
             <button id="incremental-recompute" class="text-button" type="button" title="仅重算受字幕/章节/画面变更影响的产物，跳过未变节点">增量局部重算</button>
           </span>
+        </div>
+        <div id="version-history-panel" class="version-history-panel" hidden>
+          <div class="version-history-head">
+            <strong>版本历史（重新生成时自动保留旧版）</strong>
+            <button id="version-history-close" class="text-button" type="button">收起</button>
+          </div>
+          <div id="version-history-list" class="artifact-list"></div>
+          <pre id="version-diff-view" class="version-diff-view" hidden></pre>
         </div>
         <div id="chapter-list" class="chapter-list" hidden></div>
         <div id="visual-preview" class="visual-preview" hidden></div>

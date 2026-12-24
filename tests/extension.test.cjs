@@ -1068,3 +1068,221 @@ test('content.js and sidepanel.js switch between ugc_season, altPages, and expan
   assert.equal(sBatchCalls[0].collectionTitle, '信号合集');
   assert.equal(sBatchCalls[0].items[0].url, 'https://www.bilibili.com/video/BV1xx411c7m1/?p=2');
 });
+
+test('extension client parses Bilibili favorites, filters entries, and tracks active subtitle index', () => {
+  assert.ok(Array.isArray(extClient.AI_PLATFORM_PRESETS) && extClient.AI_PLATFORM_PRESETS.length >= 5);
+  assert.equal(extClient.formatSeconds(65), '01:05');
+  assert.equal(extClient.formatSeconds(3661), '01:01:01');
+
+  const segs = [
+    { start: 0, end: 5, text: '第一句' },
+    { start: 6, end: 12, text: '第二句' },
+    { start: 15, end: 20, text: '第三句' }
+  ];
+  assert.equal(extClient.findActiveSegmentIndex(segs, 2), 0);
+  assert.equal(extClient.findActiveSegmentIndex(segs, 8.5), 1);
+  assert.equal(extClient.findActiveSegmentIndex(segs, 18), 2);
+
+  const folders = extClient.parseBiliFavFolders({
+    data: { list: [{ id: 101, title: '深度学习课程', media_count: 12 }, { id: 102, title: '稍后再看', media_count: 3 }] }
+  });
+  assert.deepEqual(folders, [
+    { id: '101', title: '深度学习课程', count: 12 },
+    { id: '102', title: '稍后再看', count: 3 }
+  ]);
+
+  const res = extClient.parseBiliFavResources({
+    data: {
+      info: { title: '深度学习课程' },
+      has_more: false,
+      medias: [
+        { bvid: 'BV1aaa111222', title: 'Transformer 原理详解', upper: { name: '张三' }, duration: 920 },
+        { bvid: 'BV1bbb333444', title: '已失效视频', attr: 9, duration: 0 },
+        { bvid: 'BV1ccc555666', title: 'PyTorch 实战训练', upper: { name: '李四' }, duration: 600 }
+      ]
+    }
+  });
+  assert.equal(res.title, '深度学习课程');
+  assert.equal(res.entries.length, 2);
+  assert.equal(extClient.filterFavEntries(res.entries, 'transformer 张三').length, 1);
+  assert.equal(extClient.filterFavEntries(res.entries, 'pytorch').length, 1);
+  assert.equal(extClient.classifyPageUrl('https://space.bilibili.com/12345/favlist?fid=101').isBiliFavorites, true);
+});
+
+test('content.js focus mode syncs subtitles on video timeupdate, seeks on subtitle click, and tests desktop connection', async t => {
+  const { JSDOM } = require('jsdom');
+  const clientJs = fs.readFileSync(path.join(extDir, 'client.js'), 'utf8');
+  const contentJs = fs.readFileSync(path.join(extDir, 'content.js'), 'utf8');
+
+  const dom = new JSDOM(`<!doctype html><html><head><title>专注模式测试 - 哔哩哔哩</title></head><body><video id="player"></video></body></html>`, {
+    url: 'https://www.bilibili.com/video/BV1focusTest01',
+    runScripts: 'dangerously',
+    beforeParse(window) {
+      window.chrome = {
+        storage: {
+          local: { get: async () => ({ pianke_ext_connection: { rawInput: 'http://127.0.0.1:7621/?t=tok-focus-123456', port: 7621 } }), set: async () => {} },
+          onChanged: { addListener() {} }
+        },
+        runtime: {
+          sendMessage: (msg, cb) => {
+            if (msg.type === 'pianke:ping') return cb({ ok: true, data: { ok: true } });
+            if (msg.type === 'pianke:invoke') {
+              if (msg.channel === 'lanStatus') return cb({ ok: true, value: { enabled: true } });
+              if (msg.channel === 'modelStatus') return cb({ ok: true, value: { configured: true, provider: 'deepseek', model: 'deepseek-chat' } });
+              if (msg.channel === 'importOnline') {
+                return cb({
+                  ok: true,
+                  value: {
+                    id: 'pf-1',
+                    title: '专注模式测试',
+                    segments: [
+                      { id: 's1', start: 0, end: 10, text: '第一段导论' },
+                      { id: 's2', start: 10, end: 25, text: '第二段公式推导' }
+                    ]
+                  }
+                });
+              }
+              if (msg.channel === 'generate') {
+                return cb({ ok: true, value: { id: 'pf-1', notes: { text: '要点 [00:10] 公式推导' } } });
+              }
+            }
+            cb({ ok: false, error: 'unknown' });
+          },
+          connect: () => ({ onMessage: { addListener() {} }, onDisconnect: { addListener() {} }, postMessage() {}, disconnect() {} })
+        }
+      };
+    }
+  });
+  t.after(() => dom.window.close());
+
+  const video = dom.window.document.getElementById('player');
+  Object.defineProperty(video, 'readyState', { value: 4 });
+  video.play = async () => {};
+
+  const cScript = dom.window.document.createElement('script');
+  cScript.textContent = clientJs;
+  dom.window.document.body.append(cScript);
+  const fScript = dom.window.document.createElement('script');
+  fScript.textContent = contentJs;
+  dom.window.document.body.append(fScript);
+  await new Promise(resolve => setTimeout(resolve, 40));
+
+  const host = dom.window.document.getElementById('pianke-floating-root');
+  t.after(() => { host?.cleanup?.(); });
+  const sr = host.shadowRoot;
+  sr.getElementById('pk-trigger').click();
+
+  // Test connection button
+  sr.getElementById('pk-toggle-conn').click();
+  sr.getElementById('pk-conn-test').click();
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.match(sr.getElementById('pk-conn-hint').textContent, /连接正常.*deepseek-chat/);
+
+  // Focus mode toggles docked layout and restores margin on exit
+  sr.getElementById('pk-focus-btn').click();
+  assert.equal(sr.getElementById('pk-panel').classList.contains('pk-focus'), true);
+  assert.equal(dom.window.document.documentElement.style.marginRight, '420px');
+
+  // Quick summary populates synced subtitles tab
+  sr.getElementById('pk-quick-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 50));
+  sr.getElementById('pk-tab-subs').click();
+  const subRows = [...sr.querySelectorAll('#pk-sub-list .pk-sub-row')];
+  assert.equal(subRows.length, 2);
+
+  video.currentTime = 14;
+  video.dispatchEvent(new dom.window.Event('timeupdate'));
+  assert.equal(subRows[1].classList.contains('active'), true);
+
+  subRows[0].click();
+  assert.equal(video.currentTime, 0);
+
+  sr.getElementById('pk-focus-btn').click();
+  assert.equal(sr.getElementById('pk-panel').classList.contains('pk-focus'), false);
+  assert.equal(dom.window.document.documentElement.style.marginRight, '');
+});
+
+test('sidepanel loads Bilibili favorites, filters by keyword, runs batch import, and tests connection with AI presets', async t => {
+  const { JSDOM } = require('jsdom');
+  const html = fs.readFileSync(path.join(extDir, 'sidepanel.html'), 'utf8');
+  const batchCalls = [];
+
+  const dom = new JSDOM(html, {
+    url: 'chrome-extension://test/sidepanel.html',
+    runScripts: 'dangerously',
+    beforeParse(window) {
+      window.chrome = {
+        storage: {
+          local: {
+            get: async () => ({ pianke_ext_connection: { rawInput: 'http://127.0.0.1:7621/?t=tok-fav-123456', port: 7621 } }),
+            set: async () => {}
+          }
+        },
+        tabs: {
+          query: async () => [{ id: 8, url: 'https://space.bilibili.com/12345/favlist?fid=101', title: '我的收藏夹' }],
+          onActivated: { addListener() {} },
+          onUpdated: { addListener() {} },
+          create() {}
+        },
+        scripting: {
+          executeScript: async () => [{
+            result: {
+              foldersPayload: { data: { list: [{ id: 101, title: '机器学习精选', media_count: 2 }] } },
+              resourcesPayload: {
+                data: {
+                  info: { title: '机器学习精选' },
+                  has_more: false,
+                  medias: [
+                    { bvid: 'BV1aaa111222', title: '反向传播推导', upper: { name: '老师A' }, duration: 480 },
+                    { bvid: 'BV1bbb333444', title: 'CUDA 算子优化', upper: { name: '老师B' }, duration: 720 }
+                  ]
+                }
+              },
+              domEntries: []
+            }
+          }]
+        }
+      };
+      window.fetch = async (url, init) => {
+        if (String(url).endsWith('/ping')) return new Response(JSON.stringify({ ok: true }), { status: 200 });
+        if (String(url).endsWith('/events')) return new Response('', { status: 401 });
+        const ch = decodeURIComponent(String(url).split('/desk/')[1]);
+        const args = JSON.parse(init.body || '[]');
+        if (ch === 'lanStatus') return new Response(JSON.stringify({ value: { enabled: true } }), { status: 200 });
+        if (ch === 'modelStatus') return new Response(JSON.stringify({ value: { configured: true, provider: 'deepseek', model: 'deepseek-chat' } }), { status: 200 });
+        if (ch === 'importOnlineBatch') {
+          batchCalls.push(args[0]);
+          return new Response(JSON.stringify({ value: { created: [{ id: 'f1', title: 'CUDA 算子优化' }], failed: [] } }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ value: {} }), { status: 200 });
+      };
+    }
+  });
+  t.after(() => dom.window.close());
+  dom.window.eval(fs.readFileSync(path.join(extDir, 'client.js'), 'utf8'));
+  dom.window.eval(fs.readFileSync(path.join(extDir, 'sidepanel.js'), 'utf8'));
+  await new Promise(resolve => setTimeout(resolve, 40));
+
+  const { document } = dom.window;
+  // Connection test & AI presets
+  document.getElementById('conn-test').click();
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.match(document.getElementById('conn-hint').textContent, /连接正常.*deepseek-chat/);
+  assert.ok(document.querySelectorAll('#ai-preset-select option').length >= 5);
+
+  // Favorites load + filter + batch import
+  assert.equal(document.getElementById('fav-card').hidden, false);
+  document.getElementById('fav-load-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 40));
+  assert.equal(document.querySelectorAll('#fav-list input[type="checkbox"]').length, 2);
+
+  document.getElementById('fav-filter-input').value = 'CUDA';
+  document.getElementById('fav-filter-input').dispatchEvent(new dom.window.Event('input'));
+  assert.equal(document.querySelectorAll('#fav-list input[type="checkbox"]').length, 1);
+
+  document.getElementById('fav-import-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 40));
+  assert.equal(batchCalls.length, 1);
+  assert.equal(batchCalls[0].collectionTitle, '机器学习精选');
+  assert.equal(batchCalls[0].items[0].url, 'https://www.bilibili.com/video/BV1bbb333444');
+});

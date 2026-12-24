@@ -66,8 +66,14 @@
       return { kind: 'podcast', isBilibili: false, label: '播客 / 音频' };
     }
     const isBilibili = hostMatches(host, ['bilibili.com', 'b23.tv']);
+    const isBiliFavorites = host === 'space.bilibili.com' && /\/favlist/i.test(parsed.pathname);
     if (hostMatches(host, VIDEO_HOSTS)) {
-      return { kind: 'video', isBilibili, label: isBilibili ? 'B站视频' : '在线视频' };
+      return {
+        kind: 'video',
+        isBilibili,
+        ...(isBiliFavorites ? { isBiliFavorites: true } : {}),
+        label: isBiliFavorites ? 'B站收藏夹' : (isBilibili ? 'B站视频' : '在线视频')
+      };
     }
     return { kind: 'article', isBilibili: false, label: '网页文章' };
   }
@@ -341,7 +347,165 @@
     return views;
   }
 
+  const AI_PLATFORM_PRESETS = [
+    {
+      id: 'deepseek',
+      name: 'DeepSeek 官方',
+      provider: 'deepseek',
+      baseUrl: 'https://api.deepseek.com',
+      textModel: 'deepseek-chat / deepseek-reasoner',
+      visionModel: '建议使用兼容接口独立视觉模型',
+      local: false,
+      note: '长文总结速度快、性价比高，桌面端「设置 → DeepSeek」填密钥即可。'
+    },
+    {
+      id: 'siliconflow',
+      name: '硅基流动（SiliconFlow）',
+      provider: 'compat',
+      baseUrl: 'https://api.siliconflow.cn/v1',
+      textModel: 'Qwen/Qwen2.5-72B-Instruct',
+      visionModel: 'Qwen/Qwen2.5-VL-72B-Instruct',
+      local: false,
+      note: '国内直连，同时支持文本与视觉模型（画面问答/硬字幕识别）。'
+    },
+    {
+      id: 'zhipu',
+      name: '智谱 GLM',
+      provider: 'compat',
+      baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+      textModel: 'glm-4-flash / glm-4-plus',
+      visionModel: 'glm-4v-flash',
+      local: false,
+      note: 'OpenAI 兼容接口，国内直连。'
+    },
+    {
+      id: 'dashscope',
+      name: '阿里百炼（DashScope）',
+      provider: 'compat',
+      baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+      textModel: 'qwen-plus / qwen-max',
+      visionModel: 'qwen-vl-max',
+      local: false,
+      note: '通义千问兼容接口，国内直连。'
+    },
+    {
+      id: 'openai',
+      name: 'OpenAI 官方',
+      provider: 'openai',
+      baseUrl: 'https://api.openai.com/v1',
+      textModel: 'gpt-4.1-mini / gpt-4.1',
+      visionModel: '视觉分析请配置兼容视觉服务',
+      local: false,
+      note: '桌面端选 OpenAI 服务并填密钥。'
+    },
+    {
+      id: 'ollama',
+      name: '本机 Ollama（免密钥）',
+      provider: 'compat',
+      baseUrl: 'http://127.0.0.1:11434/v1',
+      textModel: '自动探测已拉取模型',
+      visionModel: '支持本地多模态模型',
+      local: true,
+      note: '完全离线运行，无需 API 密钥。'
+    },
+    {
+      id: 'llamacpp',
+      name: '本机 llama.cpp（免密钥）',
+      provider: 'compat',
+      baseUrl: 'http://127.0.0.1:8080/v1',
+      textModel: '自动探测本机模型',
+      visionModel: '支持本机多模态服务',
+      local: true,
+      note: '完全离线运行，无需 API 密钥。'
+    }
+  ];
+
+  function formatSeconds(seconds) {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const pad = n => String(n).padStart(2, '0');
+    return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+  }
+
+  function findActiveSegmentIndex(segments, currentTime) {
+    if (!Array.isArray(segments) || !segments.length) return -1;
+    const t = Number(currentTime);
+    if (!Number.isFinite(t) || t < 0) return -1;
+    let lo = 0;
+    let hi = segments.length - 1;
+    let candidate = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const start = Number(segments[mid]?.start);
+      if (Number.isFinite(start) && start <= t) {
+        candidate = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    if (candidate >= 0) {
+      const seg = segments[candidate];
+      const end = Number(seg?.end);
+      if (!Number.isFinite(end) || t <= end + 0.5) return candidate;
+    }
+    return candidate;
+  }
+
+  function parseBiliFavFolders(payload) {
+    const list = Array.isArray(payload?.data?.list) ? payload.data.list : [];
+    return list
+      .filter(item => item && item.id)
+      .map(item => ({
+        id: String(item.id),
+        title: String(item.title || '默认收藏夹').trim(),
+        count: Math.max(0, Number(item.media_count) || 0)
+      }));
+  }
+
+  function parseBiliFavResources(payload) {
+    const medias = Array.isArray(payload?.data?.medias) ? payload.data.medias : [];
+    const seen = new Set();
+    const entries = [];
+    for (const item of medias) {
+      if (!item || typeof item !== 'object') continue;
+      // attr === 9 或 title === '已失效视频' 跳过失效条目
+      if (item.title === '已失效视频' || item.attr === 9) continue;
+      const bvid = String(item.bvid || item.bv_id || '').trim();
+      if (!/^BV[0-9A-Za-z]+$/.test(bvid)) continue;
+      const url = `https://www.bilibili.com/video/${bvid}`;
+      if (seen.has(url)) continue;
+      seen.add(url);
+      entries.push({
+        bvid,
+        url,
+        title: String(item.title || bvid).trim(),
+        author: String(item.upper?.name || '').trim(),
+        duration: Math.max(0, Number(item.duration) || 0)
+      });
+    }
+    return {
+      title: String(payload?.data?.info?.title || 'B站收藏夹').trim(),
+      hasMore: Boolean(payload?.data?.has_more),
+      entries
+    };
+  }
+
+  function filterFavEntries(entries, keyword) {
+    const list = Array.isArray(entries) ? entries : [];
+    const q = String(keyword || '').trim().toLowerCase();
+    if (!q) return list;
+    const terms = q.split(/\s+/).filter(Boolean);
+    return list.filter(item => {
+      const hay = `${item?.title || ''} ${item?.author || ''} ${item?.bvid || ''}`.toLowerCase();
+      return terms.every(term => hay.includes(term));
+    });
+  }
+
   return {
+    AI_PLATFORM_PRESETS,
     parseConnectionInput,
     classifyPageUrl,
     parseBatchUrls,
@@ -351,6 +515,11 @@
     parseTimestampToSeconds,
     splitTextWithTimestamps,
     seekVideoElement,
+    formatSeconds,
+    findActiveSegmentIndex,
+    parseBiliFavFolders,
+    parseBiliFavResources,
+    filterFavEntries,
     createPiankeClient
   };
 });

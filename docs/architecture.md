@@ -10,13 +10,14 @@
 | 预加载桥 | `preload.cjs`、`capture-preload.cjs` | 向渲染进程暴露经过白名单的 `window.desk` API；录制窗口使用独立预加载脚本 |
 | 渲染进程 | `index.html`、`renderer.js`、`router.js`、`styles.css`、`ui/` | 单页多路由界面；`ui/` 下是逐渐拆出的视图辅助函数 |
 | 局域网 Web | `web.cjs`、`bridge.js`、`web-policy.cjs` | 以 HTTP + SSE 提供同一套页面，`bridge.js` 用 HTTP 实现与 `window.desk` 对齐的接口；`web-policy.cjs` 是通道白名单 |
-| 浏览器扩展 | `extension/` | Chrome/Edge MV3 扩展，连接本地服务导入当前页面视频/字幕 |
+| 浏览器扩展 | `extension/` | Chrome/Edge MV3 扩展，支持页内悬浮总结、专注模式跟随字幕、多 P/收藏夹批量挑选与已登录网页正文导入 |
+| 本地 CLI / MCP | `cli/pianke-cli.cjs`、`cli/pianke-mcp.cjs` | 本机回环 CLI 与零依赖 stdio MCP 服务，复用 `web.cjs` 令牌与 `web-policy.cjs` 白名单 |
 
 ## 领域模块
 
 - **导入与媒体**：`online.cjs`、`baidu.cjs`、`baidu-share.cjs`、`quark.cjs`、`pan-cookies.cjs`、`podcast-import.cjs`、`pdf-import.cjs`、`media-stream.cjs`、`media-tools.cjs`、`recorder.cjs`、`watch.cjs`、`feed.cjs`。
-- **转写与字幕**：`transcribe.cjs`、`transcribe_worker.py`、`studio.cjs`、`proofread.cjs`、`translation.cjs`、`speakers.cjs`、`tracks.cjs`、`burn.cjs`、`clips.cjs`。
-- **视觉与生成**：`vision.cjs`、`video-vision.cjs`、`ocr.cjs`、`imagegen.cjs`、`content.cjs`、`agent.cjs`、`chat-api.cjs`、`learning.cjs`、`deep-note.cjs`、`article.cjs`、`mindmap.cjs`、`slides.cjs`、`production.cjs`、`production_worker.py`。
+- **转写与字幕**：`transcribe.cjs`、`transcribe_worker.py`、`studio.cjs`（含质量体检与术语校验）、`proofread.cjs`、`translation.cjs`（含术语表与断点续译）、`speakers.cjs`、`tracks.cjs`、`burn.cjs`、`clips.cjs`。
+- **视觉与生成**：`vision.cjs`、`video-vision.cjs`（含 VLM 关键帧图注）、`ocr.cjs`、`imagegen.cjs`、`content.cjs`、`agent.cjs`、`chat-api.cjs`、`learning.cjs`、`deep-note.cjs`、`article.cjs`、`mindmap.cjs`、`slides.cjs`、`version-history.cjs`（笔记与学习卡版本历史/差异对比/恢复）、`production.cjs`、`production_worker.py`。
 - **检索与数据结构**：`search.cjs`、`collection.cjs`、`collections.cjs`、`structures/`（区间索引、倒排索引/BM25、堆、并查集、图、LSH/MIH/时空间索引）。详见 [data-structures.md](data-structures.md)。
 - **导出**：`exporters/deliver.cjs`、`exporters/xhs-cards.cjs`、`note-render.js`、`pptx.cjs`、`pptx_worker.py`、`slides.cjs` 等。
 - **上下文与规则**：`presets.cjs`（内置示例提示词预设）、`web-search.cjs`、`web-policy.cjs`、`compose.cjs`。

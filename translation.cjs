@@ -60,7 +60,21 @@ function extractTranslations(text) {
   return null;
 }
 
-async function translateSubtitles({ segments, targetLanguage }, options = {}) {
+function normalizeGlossary(glossary) {
+  if (!Array.isArray(glossary)) return [];
+  return glossary
+    .map(item => ({
+      source: String(item?.source || '').trim().slice(0, 80),
+      target: String(item?.target || '').trim().slice(0, 80)
+    }))
+    .filter(item => item.source && item.target)
+    .slice(0, 60);
+}
+
+async function translateSubtitles(
+  { segments, targetLanguage, glossary = [], existingTranslations = null, signal = null, onBatchComplete = null },
+  options = {}
+) {
   if (!Array.isArray(segments) || !segments.length) throw new Error('请先导入字幕。');
   if (typeof targetLanguage !== 'string' || !targetLanguage.trim() || targetLanguage.length > 100) throw new Error('请选择有效的翻译语言。');
   const ids = new Set();
@@ -73,10 +87,27 @@ async function translateSubtitles({ segments, targetLanguage }, options = {}) {
     ids.add(segment.id);
   }
 
+  // 支持断点续译：已有有效译文的句子直接保留，只翻译剩余未译句子。
+  const mergedTranslations = {};
+  const pendingSegments = [];
+  for (const segment of segments) {
+    const existing = existingTranslations && typeof existingTranslations[segment.id] === 'string'
+      ? existingTranslations[segment.id].trim()
+      : '';
+    if (existing) {
+      mergedTranslations[segment.id] = existing;
+    } else {
+      pendingSegments.push(segment);
+    }
+  }
+  if (!pendingSegments.length) {
+    return { translations: mergedTranslations, resumed: true, paused: false, completedCount: segments.length, totalCount: segments.length };
+  }
+
   const batches = [];
   let batch = [];
   let size = 0;
-  for (const segment of segments) {
+  for (const segment of pendingSegments) {
     // Count the encoded input, including escaping and metadata, to bound each request.
     const cost = JSON.stringify({ number: 999, start: segment.start, end: segment.end, text: segment.text }).length + 1;
     if (cost > MAX_BATCH_CHARS) throw new Error('单条字幕过长，无法翻译。');
@@ -90,13 +121,25 @@ async function translateSubtitles({ segments, targetLanguage }, options = {}) {
   }
   if (batch.length) batches.push(batch);
 
+  const terms = normalizeGlossary(glossary);
+  const glossaryNote = terms.length
+    ? '\n术语表（必须严格统一译法）：' + terms.map(t => `${t.source} => ${t.target}`).join('；') + '。'
+    : '';
   const prompt = `将每条字幕翻译成 ${JSON.stringify(targetLanguage.trim())}。保留每条字幕对应关系，不合并、不遗漏。` +
+    glossaryNote +
     '返回 JSON 对象 {"translations":[{"number":字幕编号,"text":"译文"}]}，编号从 1 开始，必须每个编号恰好出现一次。' +
     '将该 JSON 对象序列化为字符串，放入外层响应的 text 字段。';
   const retryPrompt = '把每条字幕翻译成 ' + JSON.stringify(targetLanguage.trim()) +
-    '，保持条目数与顺序。只输出 JSON 数组，每项形如 {"number":1,"text":"译文"}，不要任何解释。';
+    '，保持条目数与顺序。' + glossaryNote + '只输出 JSON 数组，每项形如 {"number":1,"text":"译文"}，不要任何解释。';
 
-  const batchEntries = await mapPool(batches, defaultConcurrency(options, 3), async (current) => {
+  let paused = false;
+  let completedBatches = 0;
+  const concurrency = signal ? 1 : defaultConcurrency(options, 3);
+  await mapPool(batches, concurrency, async (current) => {
+    if (signal?.aborted) {
+      paused = true;
+      return;
+    }
     const result = await content.generate({ segments: current, prompt, question: '逐条翻译字幕', structured: true }, options);
     let parsed = extractTranslations(result.text);
     if (!parsed) {
@@ -116,9 +159,21 @@ async function translateSubtitles({ segments, targetLanguage }, options = {}) {
       }
       translated.set(item.number, item.text.trim());
     }
-    return current.map((segment, index) => [segment.id, translated.get(index + 1)]);
+    for (let index = 0; index < current.length; index += 1) {
+      mergedTranslations[current[index].id] = translated.get(index + 1);
+    }
+    completedBatches += 1;
+    if (typeof onBatchComplete === 'function') {
+      try { onBatchComplete({ ...mergedTranslations }, completedBatches, batches.length); } catch { /* ignore */ }
+    }
   });
-  return { translations: Object.fromEntries(batchEntries.flat()) };
+  return {
+    translations: mergedTranslations,
+    paused,
+    resumed: Object.keys(existingTranslations || {}).length > 0,
+    completedCount: Object.keys(mergedTranslations).length,
+    totalCount: segments.length
+  };
 }
 
-module.exports = { translateSubtitles, extractTranslations };
+module.exports = { translateSubtitles, extractTranslations, normalizeGlossary };

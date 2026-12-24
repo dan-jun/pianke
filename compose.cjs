@@ -211,4 +211,72 @@ function blockOptions(blocks) {
   return next;
 }
 
-module.exports = { composeDocument, blockOptions, BLOCKS, DEFAULT_BLOCKS, clock, shortClock };
+function escapeHtml(text) {
+  return String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/**
+ * 将拼装后的 Markdown 渲染为独立可读的 HTML 图文笔记（保留相对图片路径 frames/<id>.jpg）。
+ */
+function renderComposedHtml(project, options = {}) {
+  const composed = composeDocument(project, {
+    ...options,
+    frameLink: typeof options.frameLink === 'function' ? options.frameLink : id => `frames/${id}.jpg`
+  });
+  if (!composed.markdown) return { html: '', sections: [] };
+  const title = escapeHtml(project?.title || '片刻笔记');
+  const htmlLines = [];
+  for (const rawLine of composed.markdown.split('\n')) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const imgMatch = /^!\[([^\]]*)\]\(([^)]+)\)$/.exec(line);
+    if (imgMatch) {
+      const alt = escapeHtml(imgMatch[1]);
+      const src = escapeHtml(imgMatch[2]);
+      htmlLines.push(`<figure><img src="${src}" alt="${alt}" loading="lazy"><figcaption>${alt}</figcaption></figure>`);
+      continue;
+    }
+    const hMatch = /^(#{1,4})\s+(.+)$/.exec(line);
+    if (hMatch) {
+      const level = hMatch[1].length;
+      htmlLines.push(`<h${level}>${escapeHtml(hMatch[2])}</h${level}>`);
+      continue;
+    }
+    if (line.startsWith('> ')) {
+      htmlLines.push(`<blockquote>${escapeHtml(line.slice(2)).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</blockquote>`);
+      continue;
+    }
+    if (line.startsWith('- ')) {
+      htmlLines.push(`<p class="bullet">• ${escapeHtml(line.slice(2)).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</p>`);
+      continue;
+    }
+    htmlLines.push(`<p>${escapeHtml(line).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</p>`);
+  }
+  const html = `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title}</title>
+<style>
+body{max-width:860px;margin:32px auto;padding:0 20px;font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif;line-height:1.7;color:#18181b;background:#fafafa;}
+h1,h2,h3{color:#09090b;margin-top:1.4em;}
+figure{margin:16px 0;padding:10px;background:#fff;border:1px solid #e4e4e7;border-radius:10px;}
+figure img{display:block;max-width:100%;border-radius:6px;}
+figcaption{margin-top:6px;font-size:12.5px;color:#52525b;}
+blockquote{margin:10px 0;padding:8px 12px;border-left:3px solid #f6339a;background:#fdf2f8;color:#3f3f46;border-radius:0 6px 6px 0;}
+.bullet{margin:4px 0 4px 12px;}
+</style>
+</head>
+<body>
+${htmlLines.join('\n')}
+</body>
+</html>\n`;
+  return { html, sections: composed.sections };
+}
+
+module.exports = { composeDocument, renderComposedHtml, blockOptions, BLOCKS, DEFAULT_BLOCKS, clock, shortClock };

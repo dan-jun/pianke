@@ -10,6 +10,8 @@ const { pathToFileURL } = require('node:url');
 const { groupBySpeaker } = require('./speakers.cjs');
 const { runAgent } = require('./agent.cjs');
 const { captureKeyFrames: runCaptureKeyFrames } = require('./frame-picker.cjs');
+const { describeKeyFrames } = require('./video-vision.cjs');
+const versionHistory = require('./version-history.cjs');
 const { dedupeOverview, ensureReadableParagraphs } = require('./content.cjs');
 const { defaultPrompt, model, deepseekModel, decodeSubtitles, normalizeCue, parseSubtitles, subtitleText, markdown, generate, generateLong, generateChunked, ensureCodeBlocks, onUsage } = require('./content.cjs');
 const { isProvider, isLocalBaseUrl } = require('./chat-api.cjs');
@@ -277,6 +279,86 @@ function resolveProbeModelInput(input) {
     } catch { /* 地址或解密异常时保持无密钥探测 */ }
   }
   return next;
+}
+function sameEndpointOrigin(a, b) {
+  try {
+    const left = new URL(a);
+    const right = new URL(b);
+    return left.origin === right.origin;
+  } catch {
+    return false;
+  }
+}
+function resolveTestModelInput(input) {
+  const raw = input && typeof input === 'object' ? input : {};
+  const target = raw.target === 'vision' ? 'vision' : 'text';
+  if (raw.useSavedOnly) {
+    const effective = target === 'vision' ? visionModelSettings() : currentModelSettings();
+    return {
+      target,
+      provider: effective.provider,
+      baseUrl: effective.baseUrl || '',
+      model: target === 'vision' ? (effective.visionModel || effective.model || '') : (effective.model || ''),
+      key: effective.key || ''
+    };
+  }
+  if (target === 'vision') {
+    const visionMode = raw.visionMode === 'custom' ? 'custom' : 'follow';
+    if (visionMode === 'custom') {
+      const requestedBase = typeof raw.visionBaseUrl === 'string' ? raw.visionBaseUrl.trim() : '';
+      let key = typeof raw.visionKey === 'string' ? raw.visionKey.trim() : '';
+      if (!key && !raw.clearVisionKey && modelSettings.encryptedVisionKey && safeStorage.isEncryptionAvailable()) {
+        try {
+          const reqNorm = normalizeBaseUrl(requestedBase);
+          const savedNorm = normalizeBaseUrl(modelSettings.visionBaseUrl || '');
+          if (reqNorm && savedNorm && sameEndpointOrigin(reqNorm, savedNorm)) {
+            key = safeStorage.decryptString(Buffer.from(modelSettings.encryptedVisionKey, 'base64'));
+          }
+        } catch { /* 地址不匹配或解密失败时不注入旧密钥 */ }
+      }
+      return {
+        target: 'vision',
+        provider: 'compat',
+        baseUrl: requestedBase,
+        model: typeof raw.visionServiceModel === 'string' ? raw.visionServiceModel.trim() : '',
+        key
+      };
+    }
+    // 跟随模式：若选了兼容接口并填了视觉模型，用兼容接口；否则沿用文本服务（或已配置的兼容视觉模型）
+    const provider = isProvider(raw.provider) ? raw.provider : selectedProvider();
+    const saved = currentModelSettings(provider);
+    const requestedBase = provider === 'compat'
+      ? (typeof raw.baseUrl === 'string' ? raw.baseUrl.trim() : saved.baseUrl)
+      : '';
+    let key = typeof raw.key === 'string' ? raw.key.trim() : '';
+    if (!key && !raw.clearKey) {
+      if (provider !== 'compat') {
+        key = saved.key || '';
+      } else if (requestedBase && saved.baseUrl && sameEndpointOrigin(requestedBase, saved.baseUrl)) {
+        key = saved.key || '';
+      }
+    }
+    const visionModel = provider === 'compat'
+      ? ((typeof raw.visionModel === 'string' && raw.visionModel.trim()) || (typeof raw.model === 'string' && raw.model.trim()) || saved.visionModel || saved.model)
+      : ((typeof raw.model === 'string' && raw.model.trim()) || saved.model);
+    return { target: 'vision', provider, baseUrl: requestedBase, model: visionModel, key };
+  }
+
+  const provider = isProvider(raw.provider) ? raw.provider : selectedProvider();
+  const saved = currentModelSettings(provider);
+  const requestedBase = provider === 'compat'
+    ? (typeof raw.baseUrl === 'string' ? raw.baseUrl.trim() : saved.baseUrl)
+    : '';
+  let key = typeof raw.key === 'string' ? raw.key.trim() : '';
+  if (!key && !raw.clearKey) {
+    if (provider !== 'compat') {
+      key = saved.key || '';
+    } else if (requestedBase && saved.baseUrl && sameEndpointOrigin(requestedBase, saved.baseUrl)) {
+      key = saved.key || '';
+    }
+  }
+  const modelName = (typeof raw.model === 'string' && raw.model.trim()) || saved.model;
+  return { target: 'text', provider, baseUrl: requestedBase, model: modelName, key };
 }
 
 let projectsById = new Map();
@@ -1832,7 +1914,14 @@ async function generateLearningInner(id, type) {
       prompt: project.prompt,
       notes: project.notes && typeof project.notes.text === 'string' ? project.notes.text : ''
     }, currentModelSettings());
-    return put({ ...project, learning: { ...project.learning, ...result } });
+    let nextProject = project;
+    if (type === 'flashcards' && Array.isArray(project.learning?.flashcards) && project.learning.flashcards.length) {
+      nextProject = versionHistory.snapshotVersion(nextProject, 'flashcards', {
+        model: currentModelSettings().model || '',
+        prompt: project.prompt || ''
+      });
+    }
+    return put({ ...nextProject, learning: { ...nextProject.learning, ...result } });
   } finally {
     jobs.delete(id);
   }
@@ -2425,10 +2514,24 @@ async function generateOnceWithRetry(input, settings) {
     return await generate(input, settings);
   }
 }
-// ===== 关键画面：字幕定重点 → 并发抽帧（含总耗时上限）→ 空白/模糊/重复筛 → 插进对应小节 =====
-async function captureKeyFrames(project, text) {
+// ===== 关键画面：字幕定重点 → 并发抽帧（含总耗时上限）→ 空白/模糊/重复筛 → 可选 VLM 解读 → 插进对应小节 =====
+async function captureKeyFrames(project, text, { useVision = true } = {}) {
   if (!project?.mediaPath) return { frames: [], text };
   const directory = path.join(app.getPath('userData'), 'frames');
+  let describeFrames = null;
+  if (useVision) {
+    try {
+      const vSettings = visionModelSettings();
+      const canUseVision = vSettings && ['deepseek', 'compat'].includes(vSettings.provider) &&
+        (Boolean(vSettings.key) || (vSettings.provider === 'compat' && isLocalBaseUrl(vSettings.baseUrl))) &&
+        Boolean(vSettings.visionModel || vSettings.model);
+      // 仅在独立视觉服务或兼容视觉模型显式配置时自动调用 VLM 图注，避免纯文本模型触发 400
+      const hasExplicitVision = modelSettings.visionMode === 'custom' || Boolean(vSettings?.visionModel);
+      if (canUseVision && hasExplicitVision) {
+        describeFrames = (frames, segments) => describeKeyFrames({ frames, segments }, vSettings);
+      }
+    } catch { /* 无视觉配置时静默退回纯关键帧 */ }
+  }
   return withUsableMedia(project, mediaPath => runCaptureKeyFrames({
     mediaPath,
     segments: project.segments || [],
@@ -2436,7 +2539,8 @@ async function captureKeyFrames(project, text) {
     text,
     outputDir: directory,
     maxFrames: 8,
-    strategy: 'submodular'
+    strategy: 'submodular',
+    describeFrames
   }));
 }
 
@@ -2542,7 +2646,13 @@ async function generateNoteInner(id, options) {
       });
     }
     if (!nextProject.notes?.text || options.updatePrimary !== false) {
-      nextProject.notes = result;
+      if (project.notes?.text) {
+        nextProject = versionHistory.snapshotVersion(nextProject, 'notes', {
+          model: project.notes?.model || '',
+          prompt: project.prompt || ''
+        });
+      }
+      nextProject.notes = { ...result, model: settings.model || '' };
     }
     return put(nextProject);
   } finally {
@@ -3220,6 +3330,7 @@ function studioCompute(action, payload = {}) {
       return studio.subtitleExport(segments, data);
     }
     case 'review': return studio.reviewStats(segments, data.review);
+    case 'lint': return studio.lintSubtitles(segments, data);
     default: throw new Error('未知的字幕操作：' + action);
   }
 }
@@ -3496,7 +3607,8 @@ function readJsonFile(file, { array = false, label = '文件' } = {}) {
 let libraryWarning = '';
 
 const {
-  envStatus, lanStatus, workspaceSettings: baseWorkspaceSettings, setTranscribeOptions: baseSetTranscribeOptions,
+  envStatus, onboardingStatus, saveOnboardingState, testModelConnection,
+  lanStatus, workspaceSettings: baseWorkspaceSettings, setTranscribeOptions: baseSetTranscribeOptions,
   deliveryStatus, saveDeliverySettings, deliverNote,
   searchStatus, saveSearchSettings, webSearch, probeModels
 } = createSystemHandlers({
@@ -3781,6 +3893,9 @@ async function start() {
   register('collections', modifyCollections);
   register('modelStatus', modelStatus);
   register('saveModelSettings', saveModelSettings);
+  register('testModelConnection', input => testModelConnection(resolveTestModelInput(input)));
+  register('onboardingStatus', onboardingStatus);
+  register('saveOnboardingState', input => saveOnboardingState(input || {}));
   register('probeModels', input => input?.startup === true ? probeStartupLocalModel() : probeModels(resolveProbeModelInput(input)));
   register('importFiles', importFiles);
   register('importBatch', importBatch);
@@ -3925,6 +4040,18 @@ async function start() {
   register('removeTranslationTrack', removeProjectTranslationTrack);
   register('importSubtitleTrack', importSubtitleTrack);
   register('deleteCustomSummary', deleteProjectCustomSummary);
+  register('listVersions', (id, kind) => versionHistory.listVersions(findProject(id), kind));
+  register('diffVersion', (id, versionId) => versionHistory.diffVersionWithCurrent(findProject(id), versionId));
+  register('restoreVersion', (id, versionId) => {
+    const project = findProject(id);
+    if (jobs.has(id)) throw new Error('这个项目正在处理，请稍后再试。');
+    return put(versionHistory.restoreVersion(project, versionId));
+  });
+  register('deleteVersion', (id, versionId) => {
+    const project = findProject(id);
+    if (jobs.has(id)) throw new Error('这个项目正在处理，请稍后再试。');
+    return put(versionHistory.deleteVersion(project, versionId));
+  });
   register('transcribe', (id, input) => transcribeProject(id, input || {}));
   register('ocrSubtitles', ocrSubtitles);
   register('translateVision', translateVision);

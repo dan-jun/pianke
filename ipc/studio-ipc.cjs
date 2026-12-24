@@ -20,12 +20,21 @@ function createStudioHandlers(ctx) {
     safeFileName, protectMediaFiles, recordExport
   } = ctx;
 
-  async function translateProject(id, language) {
+  async function translateProject(id, languageOrOptions) {
     const project = findProject(id);
     if (jobs.has(id)) throw new Error('这个项目正在处理，请稍后再试。');
+    const isOpts = languageOrOptions && typeof languageOrOptions === 'object' && !Array.isArray(languageOrOptions);
+    const language = isOpts ? String(languageOrOptions.language || '') : String(languageOrOptions || '');
+    const glossary = isOpts && Array.isArray(languageOrOptions.glossary) ? languageOrOptions.glossary : [];
+    const existingTranslations = isOpts && languageOrOptions.resume
+      ? (project.translations?.[language.trim()]?.items || project.translation?.items || null)
+      : null;
     jobs.add(id);
     try {
-      const result = await translateSubtitles({ segments: project.segments, targetLanguage: language }, currentModelSettings());
+      const result = await translateSubtitles(
+        { segments: project.segments, targetLanguage: language, glossary, existingTranslations },
+        currentModelSettings()
+      );
       return put(upsertTranslationTrack(project, {
         label: language.trim(),
         source: 'translation',

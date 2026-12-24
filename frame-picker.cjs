@@ -510,6 +510,16 @@ function selectFrames(candidates, {
   return kept.sort((a, b) => a.time - b.time);
 }
 
+function formatFrameBlock(frame) {
+  const caption = String(frame.caption || '关键画面').replace(/[\[\]\r\n]/g, ' ').trim();
+  const lines = [`![${caption}](frames/${frame.id}.jpg)`];
+  const visualText = typeof frame.visualText === 'string' ? frame.visualText.trim() : '';
+  if (visualText) {
+    lines.push(`> **画面要点（${clockOf(frame.time)}）**：${visualText}`);
+  }
+  return lines;
+}
+
 // 把图插到标题下面：先按块标题找对应标题，找不到就按出现顺序一一对应，仍不行就追加一节。
 function insertFrameFigures(text, frames, plan) {
   const body = String(text || '');
@@ -544,12 +554,12 @@ function insertFrameFigures(text, frames, plan) {
     if (insertions.size) {
       const output = [...lines];
       for (const [index, list] of [...insertions.entries()].sort((a, b) => b[0] - a[0])) {
-        output.splice(index + 1, 0, '', ...list.map(frame => '![' + frame.caption + '](frames/' + frame.id + '.jpg)'), '');
+        output.splice(index + 1, 0, '', ...list.flatMap(formatFrameBlock), '');
       }
       return output.join('\n');
     }
   }
-  return body + '\n\n## 关键画面\n\n' + frames.map(frame => '![' + frame.caption + '](frames/' + frame.id + '.jpg)').join('\n\n') + '\n';
+  return body + '\n\n## 关键画面\n\n' + frames.flatMap(formatFrameBlock).join('\n\n') + '\n';
 }
 
 // 保留原始的 reject 标记，便于出报告（selectFrames 只回保留列表）
@@ -577,7 +587,8 @@ async function captureKeyFrames({
   makeId = randomUUID,
   clock = clockOf,
   now = Date.now,
-  strategy = 'mih-greedy'
+  strategy = 'mih-greedy',
+  describeFrames = null
 } = {}) {
   if (!mediaPath) return { frames: [], text, timedOut: false };
   const totalBudget = Number.isFinite(budgetMs) && budgetMs > 0 ? budgetMs : DEFAULT_CAPTURE_BUDGET_MS;
@@ -730,6 +741,7 @@ async function captureKeyFrames({
       return {
         id,
         time: frame.time,
+        path: destination,
         caption: '关键画面 ' + clock(frame.time),
         blockIndex: frame.blockIndex,
         lowQuality: Boolean(frame.lowQuality)
@@ -740,7 +752,24 @@ async function captureKeyFrames({
     if (!frames.length) {
       return { frames: [], text, timedOut: timedOut || remainingMs() <= 0 || controller.signal.aborted };
     }
-    return { frames, text: insertFrameFigures(text, frames, plan), timedOut };
+    if (typeof describeFrames === 'function') {
+      try {
+        const captions = await describeFrames(frames, segments);
+        if (Array.isArray(captions)) {
+          const byId = new Map(captions.filter(c => c?.id).map(c => [c.id, c]));
+          for (const frame of frames) {
+            const info = byId.get(frame.id);
+            if (!info) continue;
+            if (info.title) frame.caption = `${info.title} (${clock(frame.time)})`;
+            if (info.detail) frame.visualText = info.detail;
+          }
+        }
+      } catch {
+        // 视觉模型不可用或超时时优雅降级为纯关键帧 + 时间戳图题
+      }
+    }
+    const cleanFrames = frames.map(({ path: _ignoredPath, ...rest }) => rest);
+    return { frames: cleanFrames, text: insertFrameFigures(text, cleanFrames, plan), timedOut };
   } finally {
     clearTimeout(budgetTimer);
   }

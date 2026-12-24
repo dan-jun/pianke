@@ -126,4 +126,29 @@ function queryTimeWindow(index, start, end, options = {}) {
   return index.docs.filter(d => d.start < end && (d.end ?? d.start + 1) > start);
 }
 
-module.exports = { tokensOf, buildIndex, search, searchJoint, queryTimeWindow, snippetFor };
+/**
+ * 可选本地 Embedding 接口调用（兼容 Ollama / llama.cpp / OpenAI `/embeddings`）。
+ * 失败或未配置时返回 null，调用方无缝回退到纯离线的 BM25 + SimHash LSH 检索。
+ */
+async function fetchLocalEmbedding(text, { baseUrl = '', model = '', key = '', fetchImpl = globalThis.fetch, timeoutMs = 5000 } = {}) {
+  const cleanText = String(text || '').trim();
+  const cleanBase = String(baseUrl || '').trim().replace(/\/+$/, '').replace(/\/chat\/completions$/i, '');
+  if (!cleanText || !cleanBase || !model || typeof fetchImpl !== 'function') return null;
+  const endpoint = /\/embeddings$/i.test(cleanBase) ? cleanBase : cleanBase + '/embeddings';
+  try {
+    const res = await fetchImpl(endpoint, {
+      method: 'POST',
+      headers: key ? { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify({ model, input: cleanText.slice(0, 4000) })
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const vec = data?.data?.[0]?.embedding || data?.embedding;
+    return Array.isArray(vec) && vec.length >= 8 && vec.every(n => Number.isFinite(n)) ? vec : null;
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { tokensOf, buildIndex, search, searchJoint, queryTimeWindow, snippetFor, fetchLocalEmbedding };

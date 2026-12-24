@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "片刻 · 浏览器助手",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "在 Chrome / Edge 侧边栏一键导入 B站、YouTube、小宇宙播客或推送已登录网页正文到片刻，并实时流式查看导入与总结进度。",
   "permissions": [
     "sidePanel",

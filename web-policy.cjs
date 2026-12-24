@@ -28,6 +28,7 @@ const READ = [
   'deliveryStatus',    // 第三方投递配置状态（不含密钥）
   'pptxStatus',
   'envStatus',
+  'onboardingStatus',
   'vaultStatus',
   'imageStatus',
   'exportOpen',
@@ -45,7 +46,9 @@ const READ = [
   'quarkShareList',    // 列夸克分享子目录
   'probeOnline',       // 探测 B 站分P/合集选集，只读无弹窗
   'usageSummary',      // 用量：手机上也想知道花了多少
-  'dagStatus'          // 增量计算依赖图脏节点状态（只读）
+  'dagStatus',         // 增量计算依赖图脏节点状态（只读）
+  'listVersions',      // 笔记/学习卡版本历史列表（只读）
+  'diffVersion'        // 历史版本与当前内容差异对比（只读）
 ];
 
 // 遥控器：手机上按下按钮，让电脑去干活。都是不弹框的写操作。
@@ -64,6 +67,8 @@ const REMOTE = [
   'setTranslationTrack',    // 切换当前字幕语言轨
   'removeTranslationTrack', // 删除字幕语言轨
   'deleteCustomSummary',    // 删除指定自定义总结版本
+  'restoreVersion',         // 恢复历史版本（自动备份当前）
+  'deleteVersion',          // 删除单条历史版本
   'translateVision',   // 画面翻译：纯模型调用，不弹框，手机上也该能用
   'proofread',         // AI 校对
   'jobRetry',
@@ -178,7 +183,9 @@ const DENIED = {
   quarkCookieLogout: '夸克网盘账号退出只能在电脑上操作。',
   saveUsagePrices: '用量单价是设置项，在电脑上改。',
   // 它接受任意地址让主进程代发请求，对局域网客户端等于一个内网探测原语。
-  probeModels: '探测模型服务只在电脑上做。'
+  probeModels: '探测模型服务只在电脑上做。',
+  testModelConnection: '测试模型连接涉及本机密钥与外部接口，只在电脑上做。',
+  saveOnboardingState: '首次引导配置请在电脑端完成。'
 };
 
 const CONDITIONAL = new Set(['exportPptx', 'exportInfographic', 'exportChart', 'exportAnim', 'exportFile']);

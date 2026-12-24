@@ -10,21 +10,25 @@
 
 *Edit subtitles, take timestamped notes, and search across your video library on Windows.*
 
-[快速开始](#快速开始) · [使用指南](docs/guide.md) · [浏览器扩展](extension/README.md) · [文档](docs/) · [v0.1.0](https://github.com/dan-jun/pianke/releases/tag/v0.1.0) · [参与贡献](CONTRIBUTING.md)
+[English README](README.en.md) · [快速开始](#快速开始) · [使用指南](docs/guide.md) · [浏览器扩展](extension/README.md) · [CLI 与 MCP](docs/agent-skill/SKILL.md) · [文档](docs/) · [v0.2.0](https://github.com/dan-jun/pianke/releases/tag/v0.2.0) · [参与贡献](CONTRIBUTING.md)
 
 [![MIT License](https://img.shields.io/badge/license-MIT-238636)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/dan-jun/pianke?display_name=tag&color=d94675)](https://github.com/dan-jun/pianke/releases)
 [![Windows 10/11 x64](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D4)](#快速开始)
 [![Node.js 26+](https://img.shields.io/badge/Node.js-26%2B-33803D)](package.json)
-[![695 tests](https://img.shields.io/badge/tests-695-5263B6)](#开发与测试)
+[![708 tests](https://img.shields.io/badge/tests-708-5263B6)](#开发与测试)
 
 </div>
 
 ![片刻桌面端主界面：视频、字幕、AI 笔记与学习卡](docs/screenshots/workspace.png)
 
-*以下截图均来自片刻 Windows 桌面端的实际界面，使用本地项目数据截取。*
+### 36 秒功能速览（真实界面演示）
 
-> **第一次使用？** v0.1.0 暂无预编译 Windows 安装包。按[源码启动步骤](#快速开始)运行后，用一段本地视频和一份字幕就能试用校对、检索和导出，无需注册或配置模型。
+![片刻 36 秒功能演示：首次引导、多源导入、工作区、字幕体检、AI 问答、学习卡、全库检索与导出](docs/assets/pianke-demo.gif)
+
+*以上动图与截图均来自片刻 Windows 桌面端的实际界面，使用干净本地项目数据截取。*
+
+> **第一次使用？** 源码启动或解压预编译 Windows x64 包（发布说明见 [docs/release-notes-draft.md](docs/release-notes-draft.md)）后，首次打开可通过顶部「首次引导」4 步完成 8 项环境自检、模型连接测试（可跳过）、加载内置示例和连接浏览器插件，无需注册或配置模型即可先体验播放、字幕校对、检索和导出。
 
 ## 为什么用片刻
 
@@ -42,12 +46,12 @@
 | 自己保管资料 | Windows 桌面端在本机保存项目、笔记和设置，无项目账号、无遥测 |
 | 收齐整套课程 | 分集选取、百度网盘文件夹批量导入（单次最多 200 个视频）、订阅、目录监控、录音录屏和网页采集 |
 | 从声音和画面找线索 | 本机语音转写、关键帧提取，以及借助视觉模型识别硬字幕、解读画面 |
-| 精修到可以交付 | 字幕工作室支持逐句审核、批量改错、校时、补缺、双语导出和烧录 |
-| 跨项目复习 | 合集、标签、按相关性排序的全文检索、时间笔记、高光和学习卡 |
-| 继续创作 | 图文笔记、PPTX、HTML 课件、双人讲解、视频分镜与渲染 |
-| 选择模型和控制费用 | 文本与视觉模型可分开配置，支持本机服务，按实际用量和自填单价估算费用 |
-| 换个屏幕学习 | Chrome / Edge 插件在 B 站 / YouTube 页面自动悬浮、自动读取分 P / 合集；手机和平板可通过局域网浏览器回看 |
-| 检查实现 | MIT 开源，提供 695 项测试、Windows 持续集成、提交前检查和索引基准 |
+| 精修到可以交付 | 字幕工作室支持逐句审核、批量改错、校时、补缺、质量体检（重叠/行宽/缺译/术语一致性）、断点续译、双语导出和烧录 |
+| 跨项目复习 | 合集、标签、BM25 / 本地语义融合全文检索、跨项目 RAG 问答、时间笔记、高光、学习卡与笔记版本历史对比恢复 |
+| 继续创作 | VLM 图文笔记（关键帧与画面要点交错排入）、PPTX、HTML 课件、双人讲解、视频分镜与渲染 |
+| 选择模型和控制费用 | 文本与视觉模型可分开配置并分别「测试连接」，内置主流平台与本机回环预设，按实际用量和自填单价估算费用 |
+| 换个屏幕与自动化 | Chrome / Edge 插件支持自动悬浮、专注模式跟随字幕、多 P/收藏夹批量挑选；手机平板局域网回看；提供本地 CLI 与零依赖 MCP Server |
+| 检查实现 | MIT 开源，提供 708 项测试、Windows 持续集成、提交前检查和索引基准 |
 
 ![概览页：本机项目、字幕、总结与产出统计](docs/screenshots/home.png)
 
@@ -97,10 +101,10 @@ npm start
 
 #### 🧩 像 BibiGPT 一样的网页悬浮插件（Chrome / Edge）
 
-- **B 站自动悬浮** · 安装扩展后打开 B 站视频页或合集页，页面右下角会**自动出现「片刻总结」悬浮球**，不用先切到侧边栏；展开即可提取当前字幕并总结，总结里的时间戳可点击跳回网页播放器。
-- **自动读取多 P / 合集** · 点击「📚 选集批量」会自动读取当前视频的分 P 与合集目录，列出所有分集与总集数；**由你自己勾选要处理的集数**（支持全选 / 反选），再批量总结或导入。
-- **更多页面** · 同样支持 YouTube 视频页；侧边栏还能从抖音、小红书、小宇宙、微信公众号、知乎、飞书文档、Substack 等页面导入或提取正文。
-- 安装与连接步骤见[扩展安装指南](extension/README.md)；桌面端在「设置 → 手机与浏览器扩展访问」里复制连接地址。
+- **B 站自动悬浮与专注模式** · 安装扩展后打开 B 站视频页或合集页，页面右下角会**自动出现「片刻总结」悬浮球**；展开可秒拉字幕并总结，点击右上角「专注」可切入右侧固定阅读栏，在「AI 总结」与「跟随字幕」间切换（字幕随播放高亮滚动，点句直跳）。
+- **自动读取多 P / 合集与收藏夹挑选** · 点击「📚 选集批量」读取分 P 与合集目录并勾选批量总结或导入；在侧边栏「⭐ B 站收藏夹挑选」可读取个人收藏夹并按关键词筛选后批量送入片刻。
+- **连接测试与更多页面** · 扩展内置「测试连接」（检查桌面服务与模型就绪状态）及常用 AI 平台预设参考；同样支持 YouTube 视频页，侧边栏还可从抖音、小红书、小宇宙、微信公众号、知乎、飞书文档、Substack 等页面导入或提取正文。
+- 安装、使用与商店上架材料见 [扩展安装指南](extension/README.md) 与 [商店上架材料包](docs/extension-store/STORE_LISTING.md)；桌面端在「设置 → 手机与浏览器扩展访问」里复制连接地址。
 
 ![新建导入：链接、本地文件、播客与网盘](docs/screenshots/import.png)
 
@@ -133,7 +137,7 @@ npm start
 - **先看结构**。用开头速览、字幕总结和章节定位重点，选中多个项目可批量总结。长内容支持分段生成，部分任务可在修改后只重算受影响的部分。
 - **再查证据**。围绕字幕多轮追问，点击时间引用回放原句。需要外部资料时可启用联网搜索，查看编号对应的来源。也可使用 Agent 模式处理多步问题。
 - **看懂没说出口的内容**。遇到板书、图表或演示操作，可结合当前画面和附近字幕提问，或从关键帧生成画面摘要。
-- **留给下次复习**。生成全文细读、深度笔记、文章、学习卡、思维导图或视觉化总结。按合集和标签整理项目，用时间笔记和高光标出值得重看的片段。
+- **留给下次复习**。生成全文细读、深度笔记、文章、学习卡、思维导图或视觉化总结；配置视觉模型时自动为关键帧补充画面要点（VLM 图文笔记），无视觉模型时优雅降级。重新生成笔记或学习卡时自动保留「版本历史」，支持行级对比与无损恢复。按合集和标签整理项目，用时间笔记和高光标出值得重看的片段。
 
 ![AI 对话：围绕字幕追问并点击时间戳回看](docs/screenshots/qa.png)
 
@@ -156,9 +160,11 @@ npm start
 
 ![导出菜单：字幕、笔记、课件、视频与图文卡片](docs/screenshots/export-menu.png)
 
-### 05 · 把整门课变成可检索的资料库
+### 05 · 把整门课变成可检索的资料库（含 CLI / MCP 接入）
 
-本地项目库支持合集、标签与状态筛选；全库搜索覆盖所有项目的字幕，按 BM25 相关性排序，点结果可跳回项目对应时间点。时间笔记、高光笔记、学习卡和思维导图让复习不只靠重看。播放定位使用区间索引，全文搜索使用倒排索引 + BM25，实现与基准见 [docs/data-structures.md](docs/data-structures.md)。
+本地项目库支持合集、标签与状态筛选；全库搜索支持 **BM25 精确检索**、**本地 SimHash LSH 语义检索** 与 **关键词+语义融合模式**，并可直接围绕命中项目发起**跨项目 RAG 问答**（点击时间戳回跳原片）。播放定位使用区间索引，全文检索使用倒排索引 + BM25 + LSH，实现与基准见 [docs/data-structures.md](docs/data-structures.md)。
+
+对于希望把片刻接入脚本或 AI Agent 工作流的技术用户，仓库提供本机回环 CLI（`cli/pianke-cli.cjs`）和零依赖 stdio MCP Server（`cli/pianke-mcp.cjs`），严格复用 `127.0.0.1` 随机令牌与 `web-policy.cjs` 白名单，用法见 [docs/agent-skill/SKILL.md](docs/agent-skill/SKILL.md)。
 
 ![内容库：全部项目、字幕与总结状态](docs/screenshots/library.png)
 
@@ -247,7 +253,7 @@ python tests/verify.py    # 完整桌面验证，需要真实 Windows 桌面
 npm run package           # 打包 Windows x64 应用，输出到 build/
 ```
 
-- **v0.1.0 测试记录** · 共 695 项，694 通过，0 失败，1 项因 Windows 无法创建符号链接而跳过。
+- **当前测试记录** · 共 708 项，707 通过，0 失败，1 项因 Windows 无法创建符号链接而跳过。
 - **[Windows CI](.github/workflows/verify.yml)** · 安装 ffmpeg、ffprobe 和 PyMuPDF 后运行 `npm test`。完整桌面验证另行覆盖 Electron 交互、录屏和局域网 Web。
 - **[提交前检查](.githooks/pre-commit)** · 运行 `git config core.hooksPath .githooks` 启用，对暂存内容检查敏感文件、疑似密钥和 JavaScript 语法。
 

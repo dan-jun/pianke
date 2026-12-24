@@ -29,9 +29,21 @@
             <input id="conn-port" type="number" min="1" max="65535" value="7621">
           </label>
           <button id="conn-save" class="btn primary" type="button">连接</button>
+          <button id="conn-test" class="btn secondary" type="button">测试连接</button>
           <button id="open-web" class="btn secondary" type="button" hidden>打开网页版</button>
         </div>
         <p id="conn-hint" class="hint">请确保桌面版「片刻」正在运行。</p>
+        <div class="preset-box">
+          <label class="field">
+            <span>常用 AI 平台预设参考（密钥安全保存在片刻桌面端）</span>
+            <select id="ai-preset-select"></select>
+          </label>
+          <p id="ai-preset-detail" class="hint"></p>
+          <div class="row">
+            <button id="ai-preset-test-local" class="btn secondary small" type="button" hidden>测试本机接口</button>
+            <button id="open-desktop-settings" class="btn secondary small" type="button" hidden>去片刻设置配置模型</button>
+          </div>
+        </div>
       </div>
     </details>
 
@@ -68,6 +80,27 @@
           <button id="col-quick-summary" class="btn primary small" type="button">⚡ 批量秒拉字幕并总结</button>
         </div>
         <div id="collection-list" class="collection-list"></div>
+      </div>
+    </section>
+
+    <section id="fav-card" class="card" hidden>
+      <div class="card-head">
+        <span class="card-title">⭐ B 站收藏夹挑选</span>
+        <button id="fav-load-btn" class="btn secondary small" type="button">读取收藏夹</button>
+      </div>
+      <p id="fav-status" class="hint">打开 B 站视频页或个人收藏夹页，读取收藏夹列表并按关键词挑选要看的视频批量导入或总结。</p>
+      <div id="fav-body" class="collection-box" hidden>
+        <div class="row">
+          <select id="fav-folder-select" class="fav-select" aria-label="选择收藏夹"></select>
+          <input id="fav-filter-input" class="fav-filter" type="search" placeholder="筛选标题 / UP 主…">
+        </div>
+        <div class="row">
+          <button id="fav-all" class="btn secondary small" type="button">全选</button>
+          <button id="fav-invert" class="btn secondary small" type="button">反选</button>
+          <button id="fav-import-btn" class="btn secondary small" type="button">导入选中</button>
+          <button id="fav-summary-btn" class="btn primary small" type="button">⚡ 批量秒拉字幕并总结</button>
+        </div>
+        <div id="fav-list" class="collection-list"></div>
       </div>
     </section>
 

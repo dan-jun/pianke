@@ -93,4 +93,79 @@ async function summarizeFrames({ frames, segments = [], prompt }, { provider = '
   return { text: parsed.text.trim(), citations: [...new Set(parsed.citations.map(n => segments[n - 1].id))] };
 }
 
-module.exports = { summarizeFrames };
+/**
+ * VLM 图文笔记关键帧解读：一次读取 1-6 张关键画面，返回每张画面的简洁标题与核心视觉要点
+ * （如板书公式、架构图、代码片段或关键表格）。无视觉模型或调用失败时由上层优雅降级为纯字幕+关键帧。
+ */
+async function describeKeyFrames(
+  { frames, segments = [] },
+  { provider = 'deepseek', key, model = 'deepseek-flash', baseUrl, visionModel, request = fetch, timeoutMs } = {}
+) {
+  if (!['deepseek', 'compat'].includes(provider)) return [];
+  const chosenModel = visionModel || model;
+  const localCompat = provider === 'compat' && isLocalBaseUrl(baseUrl);
+  if (((typeof key !== 'string' || !key.trim()) && !localCompat) || !chosenModel) return [];
+  if (!Array.isArray(frames) || !frames.length) return [];
+
+  const batch = frames.slice(0, 6);
+  const endpoint = chatCompletionsUrl(provider, baseUrl);
+  const contextFor = time => (segments || [])
+    .filter(s => s && Number.isFinite(s.start) && Math.abs(s.start - time) <= 15)
+    .slice(0, 3)
+    .map(s => String(s.text || '').trim())
+    .filter(Boolean)
+    .join(' ');
+
+  const parts = [{
+    type: 'text',
+    text: '请逐张读取下面的视频关键帧（优先提取幻灯片标题、公式、图表结构、代码或板书要点），返回 JSON 对象 {"captions":[{"index":1,"title":"简洁图题(12字内)","detail":"画面核心信息(1-2句，不超过80字)"}]}。禁止编造画面中不存在的内容。'
+  }];
+  for (let i = 0; i < batch.length; i += 1) {
+    const frame = batch[i];
+    const url = await readImage(frame.path);
+    const nearby = contextFor(frame.time);
+    parts.push(
+      { type: 'text', text: `画面 ${i + 1}（时间 ${Math.round(frame.time || 0)} 秒）${nearby ? '，附近字幕：' + nearby.slice(0, 200) : ''}` },
+      { type: 'image_url', image_url: { url } }
+    );
+  }
+
+  const limit = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : (localCompat ? 90_000 : 45_000);
+  const response = await request(endpoint, {
+    method: 'POST',
+    headers: authHeaders(key),
+    signal: AbortSignal.timeout(limit),
+    ...(localCompat ? { redirect: 'error' } : {}),
+    body: JSON.stringify({
+      model: chosenModel,
+      max_tokens: 1500,
+      response_format: { type: 'json_object' },
+      ...(localCompat ? { chat_template_kwargs: buildLocalTemplateKwargs('off') } : {}),
+      messages: [
+        { role: 'system', content: '你是严谨的课程画面笔记助手，仅根据提供的画面与附近字幕提炼结构化中文图注，必须输出合法 JSON 对象 {"captions":[...]}。' },
+        { role: 'user', content: parts }
+      ]
+    })
+  });
+  if (!response.ok) return [];
+  const result = await response.json().catch(() => null);
+  const raw = result?.choices?.[0]?.message?.content;
+  if (typeof raw !== 'string' || !raw.trim()) return [];
+  const parsed = parseModelJson(raw, ['captions']);
+  const list = Array.isArray(parsed?.captions) ? parsed.captions : [];
+  const byIdx = new Map();
+  for (const item of list) {
+    const idx = Number(item?.index);
+    if (!Number.isInteger(idx) || idx < 1 || idx > batch.length) continue;
+    const title = typeof item.title === 'string' ? item.title.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+    const detail = typeof item.detail === 'string' ? item.detail.replace(/\s+/g, ' ').trim().slice(0, 240) : '';
+    if (title || detail) byIdx.set(idx - 1, { title, detail });
+  }
+  return batch.map((frame, i) => ({
+    id: frame.id,
+    title: byIdx.get(i)?.title || '',
+    detail: byIdx.get(i)?.detail || ''
+  }));
+}
+
+module.exports = { summarizeFrames, describeKeyFrames };

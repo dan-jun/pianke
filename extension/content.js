@@ -72,6 +72,79 @@
       box-shadow: 0 18px 48px rgba(15, 23, 42, 0.18);
       overflow: hidden;
     }
+    .pk-panel.pk-focus {
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 420px;
+      max-height: 100vh;
+      border-radius: 0;
+      border-top: none;
+      border-right: none;
+      border-bottom: none;
+      box-shadow: -8px 0 32px rgba(15, 23, 42, 0.16);
+    }
+    .pk-panel.pk-focus .pk-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    .pk-panel.pk-focus .pk-summary-output,
+    .pk-panel.pk-focus .pk-sub-list {
+      max-height: calc(100vh - 290px);
+    }
+    .pk-icon-btn.active {
+      background: #fce7f3;
+      border-color: #f6339a;
+      color: #be185d;
+      font-weight: 600;
+    }
+    .pk-view-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pk-sub-list {
+      max-height: 340px;
+      overflow-y: auto;
+      display: grid;
+      gap: 4px;
+      background: #fafafa;
+      border: 1px solid #e4e4e7;
+      border-radius: 6px;
+      padding: 6px;
+    }
+    .pk-sub-row {
+      display: grid;
+      grid-template-columns: 52px minmax(0, 1fr);
+      gap: 6px;
+      align-items: start;
+      padding: 5px 6px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #18181b;
+      font-size: 12px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .pk-sub-row:hover {
+      border-color: #f9a8d4;
+      background: #fff1f7;
+    }
+    .pk-sub-row.active {
+      border-color: #f6339a;
+      background: #fce7f3;
+      color: #831843;
+      font-weight: 600;
+    }
+    .pk-sub-time {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      color: #be185d;
+      font-variant-numeric: tabular-nums;
+    }
     .pk-panel[hidden], .pk-trigger[hidden], [hidden] {
       display: none !important;
     }
@@ -420,6 +493,7 @@
         </div>
         <div class="pk-header-actions">
           <span id="pk-conn-badge" class="pk-badge">未连接</span>
+          <button id="pk-focus-btn" class="pk-icon-btn" type="button" title="专注模式：左侧视频 + 右侧字幕/总结跟随">专注</button>
           <button id="pk-toggle-conn" class="pk-icon-btn" type="button">设置</button>
           <button id="pk-close" class="pk-icon-btn" type="button" title="收起">收起</button>
         </div>
@@ -436,6 +510,7 @@
               <input id="pk-conn-port" type="number" min="1" max="65535" value="7621">
             </label>
             <button id="pk-conn-save" class="pk-btn primary" type="button">连接并保存</button>
+            <button id="pk-conn-test" class="pk-btn secondary small" type="button">测试连接</button>
           </div>
           <p id="pk-conn-hint" class="pk-hint">连接后可直接在视频页一键拉取字幕并总结。</p>
         </div>
@@ -473,11 +548,19 @@
 
         <div id="pk-summary-card" class="pk-card" hidden>
           <div class="pk-summary-head">
-            <span class="pk-summary-title">AI 视频总结（点击时间戳跳转）</span>
+            <div class="pk-view-tabs">
+              <button id="pk-tab-summary" class="pk-ep-tab active" type="button">AI 总结</button>
+              <button id="pk-tab-subs" class="pk-ep-tab" type="button">跟随字幕</button>
+              <label class="pk-collection-item" style="font-size: 11px;">
+                <input id="pk-follow-sub" type="checkbox" checked>
+                <span>跟随播放</span>
+              </label>
+            </div>
             <button id="pk-copy-btn" class="pk-btn secondary small" type="button">复制</button>
           </div>
           <div id="pk-summary-tabs" class="pk-ep-tabs" hidden></div>
           <div id="pk-summary-output" class="pk-summary-output"></div>
+          <div id="pk-sub-list" class="pk-sub-list" hidden></div>
         </div>
       </div>
     `;
@@ -499,6 +582,102 @@
     let activeCollectionView = null;
     let batchSummaries = [];
     let batchCancelled = false;
+    let focusMode = false;
+    let prevDocMarginRight = '';
+    let activeSegments = [];
+    let activeSubIndex = -1;
+    let activeStudyTab = 'summary';
+    let trackedVideo = null;
+
+    function setFocusMode(enabled) {
+      focusMode = Boolean(enabled);
+      panel.classList.toggle('pk-focus', focusMode);
+      $('pk-focus-btn')?.classList.toggle('active', focusMode);
+      const docEl = doc.documentElement;
+      if (docEl && docEl.style) {
+        if (focusMode) {
+          prevDocMarginRight = docEl.style.marginRight || '';
+          docEl.style.marginRight = '420px';
+        } else {
+          docEl.style.marginRight = prevDocMarginRight;
+        }
+      }
+    }
+
+    function setStudyTab(tab) {
+      activeStudyTab = tab === 'subs' ? 'subs' : 'summary';
+      $('pk-tab-summary')?.classList.toggle('active', activeStudyTab === 'summary');
+      $('pk-tab-subs')?.classList.toggle('active', activeStudyTab === 'subs');
+      $('pk-summary-output').hidden = activeStudyTab !== 'summary';
+      $('pk-sub-list').hidden = activeStudyTab !== 'subs';
+    }
+
+    function onVideoTimeUpdate() {
+      if (!activeSegments.length || !trackedVideo) return;
+      const idx = extClient.findActiveSegmentIndex(activeSegments, trackedVideo.currentTime);
+      if (idx === activeSubIndex) return;
+      activeSubIndex = idx;
+      const rows = $('pk-sub-list').querySelectorAll('.pk-sub-row');
+      rows.forEach((row, i) => {
+        const isNow = i === idx;
+        row.classList.toggle('active', isNow);
+        if (isNow && $('pk-follow-sub')?.checked && activeStudyTab === 'subs' && typeof row.scrollIntoView === 'function') {
+          try { row.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch { /* ignore in jsdom */ }
+        }
+      });
+    }
+
+    function detachVideoTracker() {
+      if (trackedVideo) {
+        try { trackedVideo.removeEventListener('timeupdate', onVideoTimeUpdate); } catch { /* ignore */ }
+        trackedVideo = null;
+      }
+    }
+
+    function attachVideoTracker() {
+      detachVideoTracker();
+      if (!doc || typeof doc.querySelectorAll !== 'function') return;
+      const videos = [...doc.querySelectorAll('video')];
+      const target = videos.find(v => (v.readyState > 0 || v.videoWidth > 0) && !v.ended) || videos[0];
+      if (!target) return;
+      trackedVideo = target;
+      trackedVideo.addEventListener('timeupdate', onVideoTimeUpdate);
+      onVideoTimeUpdate();
+    }
+
+    function renderSubtitleRows(segments) {
+      activeSegments = Array.isArray(segments) ? segments : [];
+      activeSubIndex = -1;
+      const list = $('pk-sub-list');
+      list.replaceChildren();
+      if (!activeSegments.length) {
+        const empty = doc.createElement('p');
+        empty.className = 'pk-hint';
+        empty.textContent = '拉取字幕后，这里会显示可跟随播放并点击跳转的逐句字幕。';
+        list.append(empty);
+        detachVideoTracker();
+        return;
+      }
+      activeSegments.forEach((seg, index) => {
+        const row = doc.createElement('button');
+        row.type = 'button';
+        row.className = 'pk-sub-row';
+        row.dataset.index = String(index);
+        row.dataset.start = String(seg.start || 0);
+        const timeEl = doc.createElement('span');
+        timeEl.className = 'pk-sub-time';
+        timeEl.textContent = extClient.formatSeconds(seg.start);
+        const textEl = doc.createElement('span');
+        textEl.textContent = String(seg.text || '').trim();
+        row.append(timeEl, textEl);
+        row.addEventListener('click', () => {
+          const ok = extClient.seekVideoElement(Number(seg.start) || 0, doc);
+          if (!ok) $('pk-status-hint').textContent = '未找到页面播放器，无法跳转时间点。';
+        });
+        list.append(row);
+      });
+      attachVideoTracker();
+    }
 
     function refreshPageMeta() {
       const nextUrl = win?.location?.href || '';
@@ -519,6 +698,8 @@
         lastMarkdown = '';
         $('pk-summary-card').hidden = true;
         $('pk-summary-output').replaceChildren();
+        renderSubtitleRows([]);
+        setStudyTab('summary');
         setProgress('', null, false);
         $('pk-status-hint').textContent = '已切换到新视频，点击下方按钮一键总结。';
       }
@@ -733,9 +914,17 @@
     });
 
     $('pk-close').addEventListener('click', () => {
+      if (focusMode) setFocusMode(false);
       panel.hidden = true;
       trigger.hidden = false;
     });
+
+    $('pk-focus-btn')?.addEventListener('click', () => {
+      setFocusMode(!focusMode);
+    });
+
+    $('pk-tab-summary')?.addEventListener('click', () => setStudyTab('summary'));
+    $('pk-tab-subs')?.addEventListener('click', () => setStudyTab('subs'));
 
     $('pk-toggle-conn').addEventListener('click', () => {
       $('pk-conn-card').hidden = !$('pk-conn-card').hidden;
@@ -743,6 +932,26 @@
 
     $('pk-conn-save').addEventListener('click', () => {
       void connectWith($('pk-conn-input').value, $('pk-conn-port').value, true);
+    });
+
+    $('pk-conn-test')?.addEventListener('click', async () => {
+      const hint = $('pk-conn-hint');
+      hint.textContent = '正在测试桌面端连接与模型状态…';
+      try {
+        const parsed = extClient.parseConnectionInput($('pk-conn-input').value, $('pk-conn-port').value);
+        if (!parsed.token) throw new Error('请先粘贴包含令牌的地址。');
+        const started = Date.now();
+        await bridge.ping(parsed.baseUrl);
+        await bridge.invoke(parsed.baseUrl, parsed.token, 'lanStatus');
+        const ms = await bridge.invoke(parsed.baseUrl, parsed.token, 'modelStatus').catch(() => null);
+        const latency = Math.max(1, Date.now() - started);
+        const modelDesc = ms?.configured
+          ? ` · 桌面模型就绪（${ms.provider} / ${ms.model || '默认'}）`
+          : ' · 桌面端尚未配置 AI 模型密钥';
+        hint.textContent = `✓ 连接正常（端口 ${parsed.port}，${latency} ms）${modelDesc}`;
+      } catch (err) {
+        hint.textContent = `✗ 测试失败：${err?.message || '无法连接片刻桌面端。'}`;
+      }
     });
 
     $('pk-open-desktop-btn').addEventListener('click', () => {
@@ -777,6 +986,7 @@
         if (Array.isArray(project.segments) && project.segments.length === 0) {
           throw new Error(project.importWarning || '未提取到可用字幕，可尝试「导入完整视频」后在桌面端语音转字幕。');
         }
+        renderSubtitleRows(project.segments || []);
         setProgress('字幕已就绪，正在生成 AI 总结…', null, true);
         $('pk-status-hint').textContent = `已导入「${project.title || '视频'}」，正在生成总结…`;
         const updated = await bridge.invoke(connection.baseUrl, connection.token, 'generate', project.id, {});
@@ -1041,6 +1251,8 @@
     let urlPoll = null;
     const cleanup = () => {
       stopSseStream();
+      detachVideoTracker();
+      if (focusMode) setFocusMode(false);
       if (urlPoll && win?.clearInterval) {
         win.clearInterval(urlPoll);
         urlPoll = null;

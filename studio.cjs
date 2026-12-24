@@ -633,6 +633,113 @@ function burnPreview(segments, { layer = 'plain', translation = null, maxCharsPe
   };
 }
 
+/**
+ * 字幕与译文质量体检：检查时间重叠、过短/过长时长、单行超宽、缺译文以及术语表一致性。
+ */
+function parseGlossary(raw) {
+  if (Array.isArray(raw)) {
+    return raw
+      .map(item => ({
+        source: String(item?.source || '').trim(),
+        target: String(item?.target || '').trim()
+      }))
+      .filter(item => item.source && item.target);
+  }
+  const text = String(raw || '').trim();
+  if (!text) return [];
+  const list = [];
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const match = /^(.+?)\s*(?:->|=>|→|=|:|：)\s*(.+)$/.exec(trimmed);
+    if (!match) continue;
+    const source = match[1].trim();
+    const target = match[2].trim();
+    if (source && target) list.push({ source, target });
+  }
+  return list;
+}
+
+function lintSubtitles(segments, {
+  translation = null,
+  glossary = [],
+  maxCjkChars = 42,
+  maxLatinChars = 84,
+  minDuration = 0.4,
+  maxDuration = 12
+} = {}) {
+  const cues = Array.isArray(segments) ? segments : [];
+  const terms = parseGlossary(glossary);
+  const hasTranslation = Boolean(translation && typeof translation === 'object' && Object.keys(translation).length);
+  const issues = [];
+  const counts = {
+    total: 0,
+    overlap: 0,
+    duration: 0,
+    length: 0,
+    missingTranslation: 0,
+    glossary: 0
+  };
+  const push = (index, seg, kind, severity, message) => {
+    issues.push({
+      index,
+      cueNumber: index + 1,
+      id: seg.id,
+      start: seg.start,
+      kind,
+      severity,
+      message
+    });
+    counts.total += 1;
+    if (kind === 'overlap') counts.overlap += 1;
+    else if (kind === 'duration_short' || kind === 'duration_long') counts.duration += 1;
+    else if (kind === 'line_too_long') counts.length += 1;
+    else if (kind === 'missing_translation') counts.missingTranslation += 1;
+    else if (kind === 'glossary_mismatch') counts.glossary += 1;
+  };
+
+  for (let i = 0; i < cues.length; i += 1) {
+    const seg = cues[i];
+    if (!seg) continue;
+    const dur = Number(seg.end) - Number(seg.start);
+    if (i > 0 && Number.isFinite(cues[i - 1]?.end) && Number.isFinite(seg.start) && seg.start < cues[i - 1].end - 0.05) {
+      push(i, seg, 'overlap', 'error', `与上一句时间重叠（重叠 ${(cues[i - 1].end - seg.start).toFixed(2)}s）`);
+    }
+    if (Number.isFinite(dur) && dur < minDuration) {
+      push(i, seg, 'duration_short', 'warn', `时长过短（${dur.toFixed(2)}s < ${minDuration}s）`);
+    } else if (Number.isFinite(dur) && dur > maxDuration) {
+      push(i, seg, 'duration_long', 'warn', `时长过长（${dur.toFixed(1)}s > ${maxDuration}s），建议拆分`);
+    }
+
+    const rawText = String(seg.text || '').trim();
+    const lines = rawText.split(/\r?\n/);
+    const cjkCount = (rawText.match(/[\u3400-\u9fff]/g) || []).length;
+    const isMostlyCjk = cjkCount * 2 >= rawText.length;
+    const limit = isMostlyCjk ? maxCjkChars : maxLatinChars;
+    const maxLineLen = Math.max(0, ...lines.map(l => l.trim().length));
+    if (lines.length > 2 || maxLineLen > limit) {
+      push(i, seg, 'line_too_long', 'warn', lines.length > 2 ? `超过 2 行（${lines.length} 行）` : `单行偏长（${maxLineLen} 字符 > ${limit}）`);
+    }
+
+    if (hasTranslation) {
+      const translated = String(translation[seg.id] ?? '').trim();
+      if (!translated) {
+        push(i, seg, 'missing_translation', 'error', '缺少译文');
+      } else if (terms.length) {
+        const srcLower = rawText.toLowerCase();
+        const tgtLower = translated.toLowerCase();
+        for (const term of terms) {
+          if (srcLower.includes(term.source.toLowerCase()) && !tgtLower.includes(term.target.toLowerCase())) {
+            push(i, seg, 'glossary_mismatch', 'warn', `术语不一致：原文含「${term.source}」，译文未使用「${term.target}」`);
+          }
+        }
+      }
+    }
+  }
+
+  return { issues, counts, checked: cues.length, glossaryCount: terms.length };
+}
+
 module.exports = {
   mergeToSentences,
   FORMATS,
@@ -659,6 +766,8 @@ module.exports = {
   pruneReview,
   subtitleExport,
   burnPreview,
+  parseGlossary,
+  lintSubtitles,
   layerText,
   timeStamp
 };

@@ -38,15 +38,27 @@ body {
 .card-body { display: grid; gap: 8px; margin-top: 8px; }
 .field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .field input,
-.field textarea {
+.field textarea,
+.field select,
+.fav-select,
+.fav-filter {
   width: 100%;
   padding: 6px 8px;
   border: 1px solid var(--line);
   border-radius: 6px;
   font-size: 12.5px;
   color: var(--ink);
+  background: var(--surface);
   font-family: inherit;
   resize: vertical;
+}
+.fav-select, .fav-filter { flex: 1; min-width: 110px; }
+.preset-box {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 6px;
 }
 .ep-tabs {
   display: flex;

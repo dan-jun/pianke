@@ -801,6 +801,7 @@ async function openDemo() {
     const project = await backend.demo();
     storeProject(project);
     selectProject(project.id);
+    gotoPage("content");
   } catch (error) {
     toast(errorText(error, "无法打开内置示例。"), true);
   } finally {
@@ -3779,7 +3780,7 @@ function openStudio() {
   renderStudioProof();
   renderStudioProofLog();
   $("studio-proof-status").textContent = "";
-  for (const id of ["studio-panel-find", "studio-panel-rules", "studio-panel-split", "studio-panel-burn", "studio-panel-proof", "studio-panel-group", "studio-panel-import"]) $(id).hidden = true;
+  for (const id of ["studio-panel-find", "studio-panel-rules", "studio-panel-split", "studio-panel-burn", "studio-panel-proof", "studio-panel-group", "studio-panel-import", "studio-panel-qc"]) $(id).hidden = true;
   $("studio-export-format").value = "srt";
   $("studio-export-layer").value = "plain";
   studioDirty = false;
@@ -4350,7 +4351,7 @@ async function previewStudioBurn() {
 function toggleStudioPanel(id, force) {
   const panel = $(id);
   const next = force === undefined ? panel.hidden : force;
-  for (const other of ["studio-panel-find", "studio-panel-rules", "studio-panel-split", "studio-panel-burn", "studio-panel-proof", "studio-panel-group", "studio-panel-import"]) {
+  for (const other of ["studio-panel-find", "studio-panel-rules", "studio-panel-split", "studio-panel-burn", "studio-panel-proof", "studio-panel-group", "studio-panel-import", "studio-panel-qc"]) {
     if (other !== id) $(other).hidden = true;
   }
   panel.hidden = !next;
@@ -4386,7 +4387,7 @@ document.addEventListener("keydown", event => {
   }
   // Esc 先收面板，再不管。
   if (event.key === "Escape") {
-    for (const id of ["studio-panel-find", "studio-panel-rules", "studio-panel-split", "studio-panel-burn", "studio-panel-proof", "studio-panel-group", "studio-panel-import"]) {
+    for (const id of ["studio-panel-find", "studio-panel-rules", "studio-panel-split", "studio-panel-burn", "studio-panel-proof", "studio-panel-group", "studio-panel-import", "studio-panel-qc"]) {
       if (!$(id).hidden) { $(id).hidden = true; return; }
     }
   }
@@ -4456,6 +4457,54 @@ $("studio-join").addEventListener("click", async () => {
 
 $("studio-tool-split").addEventListener("click", () => toggleStudioPanel("studio-panel-split"));
 $("studio-tool-proof").addEventListener("click", () => toggleStudioPanel("studio-panel-proof"));
+$("studio-tool-qc")?.addEventListener("click", () => toggleStudioPanel("studio-panel-qc"));
+$("studio-qc-run")?.addEventListener("click", async () => {
+  const project = selected();
+  const listEl = $("studio-qc-list");
+  const summaryEl = $("studio-qc-summary");
+  if (!studioSegments.length) {
+    if (summaryEl) summaryEl.textContent = "当前没有可体检的字幕。";
+    return;
+  }
+  if (summaryEl) summaryEl.textContent = "正在体检…";
+  try {
+    const translation = project?.translation?.items || null;
+    const glossary = $("studio-qc-glossary")?.value || "";
+    const report = await backend.studioCompute("lint", {
+      segments: studioSegments,
+      translation,
+      glossary
+    });
+    const issues = Array.isArray(report?.issues) ? report.issues : [];
+    const c = report?.counts || {};
+    if (summaryEl) {
+      summaryEl.textContent = issues.length
+        ? `共发现 ${issues.length} 处问题（重叠 ${c.overlap || 0} · 时长 ${c.duration || 0} · 行宽 ${c.length || 0} · 缺译 ${c.missingTranslation || 0} · 术语 ${c.glossary || 0}）`
+        : `体检通过：已检查 ${report?.checked || studioSegments.length} 句，未发现明显问题。`;
+    }
+    if (listEl) {
+      listEl.replaceChildren(...issues.slice(0, 120).map(item => {
+        const btn = element("button", "qc-issue-row");
+        btn.type = "button";
+        const tag = element("span", item.severity === "error" ? "qc-issue-err" : "qc-issue-warn", `#${item.cueNumber} · ${clockText(item.start)}`);
+        const msg = element("span", "", item.message);
+        btn.append(tag, msg);
+        btn.addEventListener("click", () => {
+          studioFocusIndex = item.index;
+          studioPage = Math.floor(item.index / STUDIO_PAGE_SIZE);
+          renderStudio();
+          if (selected()?.media) {
+            const media = $("studio-media");
+            if (media) media.currentTime = Math.max(0, Number(item.start) || 0);
+          }
+        });
+        return btn;
+      }));
+    }
+  } catch (error) {
+    if (summaryEl) summaryEl.textContent = errorText(error, "字幕体检失败。");
+  }
+});
 $("studio-tool-group").addEventListener("click", () => toggleStudioPanel("studio-panel-group"));
 $("studio-tool-import").addEventListener("click", importStudioSubtitles);
 $("studio-import-cancel").addEventListener("click", () => { studioIncoming = null; toggleStudioPanel("studio-panel-import", false); });
@@ -4720,23 +4769,30 @@ function isLibrarySearchPage() {
   return activePage === "search" && (!pageRouter || pageRouter.current().page === "search");
 }
 
+let lastSearchHitProjectIds = [];
+
 async function runLibrarySearch() {
   clearTimeout(librarySearchTimer);
   if (!isLibrarySearchPage()) return;
   const request = ++librarySearchRequest;
   const query = $("library-query").value.trim();
   const scope = $("search-scope").value;
+  const mode = $("search-mode")?.value || "bm25";
   const host = $("library-results");
   if (!query) {
+    lastSearchHitProjectIds = [];
     host.replaceChildren(element("p", "panel-hint", "输入关键词，搜索所有项目的字幕。"));
     return;
   }
   const isCurrent = () => request === librarySearchRequest && isLibrarySearchPage() &&
-    $("library-query").value.trim() === query && $("search-scope").value === scope;
+    $("library-query").value.trim() === query && $("search-scope").value === scope &&
+    ($("search-mode")?.value || "bm25") === mode;
   host.replaceChildren(element("p", "panel-hint", "正在搜索字幕…"));
   let results;
   try {
-    const response = scope ? await backend.searchLibrary(query, scope) : await backend.searchLibrary(query);
+    const response = mode === "bm25"
+      ? (scope ? await backend.searchLibrary(query, scope) : await backend.searchLibrary(query))
+      : await backend.searchLibrary(query, scope || undefined, { mode, limit: 30 });
     results = response.results;
   } catch (error) {
     if (isCurrent()) {
@@ -4745,6 +4801,7 @@ async function runLibrarySearch() {
     return;
   }
   if (!isCurrent()) return;
+  lastSearchHitProjectIds = [...new Set(results.map(hit => hit.projectId).filter(Boolean))];
   if (!results.length) {
     host.replaceChildren(element("p", "panel-hint", "没有找到匹配的字幕。"));
     return;
@@ -4765,6 +4822,60 @@ async function runLibrarySearch() {
     return row;
   }));
 }
+
+$("search-mode")?.addEventListener("change", () => runLibrarySearch());
+$("search-rag-ask")?.addEventListener("click", async () => {
+  const question = ($("search-rag-question")?.value || "").trim();
+  const out = $("search-rag-answer");
+  if (!question) {
+    toast("请先输入跨库提问内容。", true);
+    return;
+  }
+  const scope = $("search-scope")?.value || "";
+  const candidateIds = scope
+    ? [scope]
+    : (lastSearchHitProjectIds.length
+        ? lastSearchHitProjectIds.slice(0, 12)
+        : [...projects.values()].filter(p => p.segments?.length).map(p => p.id).slice(0, 12));
+  if (!candidateIds.length) {
+    toast("当前没有带字幕的项目可用于跨库问答。", true);
+    return;
+  }
+  if ($("search-rag-ask")) $("search-rag-ask").disabled = true;
+  if (out) {
+    out.hidden = false;
+    out.textContent = `正在对 ${candidateIds.length} 个项目执行跨库 RAG 检索与回答…`;
+  }
+  try {
+    const updated = await backend.askProjects(candidateIds[0], { projectIds: candidateIds, question });
+    if (updated?.id) storeProject(updated);
+    const answers = Array.isArray(updated?.collectionAnswers) ? updated.collectionAnswers : [];
+    const latest = answers[answers.length - 1];
+    if (out) {
+      out.replaceChildren();
+      out.append(element("div", "result-text", latest?.text || "未返回回答内容。"));
+      if (Array.isArray(latest?.citations) && latest.citations.length) {
+        const citeBar = element("div", "citations");
+        for (const c of latest.citations.slice(0, 12)) {
+          const proj = projects.get(c.projectId);
+          const btn = element("button", "citation", `${proj?.title || c.projectId} [${clockText(c.time)}]`);
+          btn.type = "button";
+          btn.addEventListener("click", async () => {
+            gotoPage("content");
+            await selectProject(c.projectId);
+            seekTo(c.time);
+          });
+          citeBar.append(btn);
+        }
+        out.append(citeBar);
+      }
+    }
+  } catch (error) {
+    if (out) out.textContent = errorText(error, "跨库问答失败。");
+  } finally {
+    if ($("search-rag-ask")) $("search-rag-ask").disabled = false;
+  }
+});
 
 function prepareSearch() {
   if (!isLibrarySearchPage()) return;
@@ -6925,6 +7036,89 @@ $("tab-visualize").addEventListener("click", () => {
 // 状态行三个动作：编辑需求 / 出导图 / 重新总结
 $("status-edit").addEventListener("click", () => $("tab-custom-summary").click());
 $("status-mindmap").addEventListener("click", () => $("make-mindmap").click());
+async function renderVersionHistoryPanel() {
+  const project = selected();
+  const panel = $("version-history-panel");
+  const listEl = $("version-history-list");
+  const diffEl = $("version-diff-view");
+  if (!panel || !listEl || !project) return;
+  if (diffEl) { diffEl.hidden = true; diffEl.textContent = ""; }
+  listEl.replaceChildren(element("p", "panel-hint", "正在读取版本历史…"));
+  try {
+    const versions = await backend.listVersions(project.id);
+    if (!Array.isArray(versions) || !versions.length) {
+      listEl.replaceChildren(element("p", "panel-hint", "还没有旧版本。重新生成笔记或学习卡时，旧结果会自动保存在这里。"));
+      return;
+    }
+    listEl.replaceChildren(...versions.map(v => {
+      const row = element("div", "env-item-row");
+      const main = element("div", "env-item-main");
+      const kindLabel = v.kind === "flashcards" ? "学习卡" : "笔记";
+      const timeLabel = v.createdAt ? new Date(v.createdAt).toLocaleString("zh-CN", { hour12: false }) : "";
+      const headText = `[${kindLabel}] ${v.label || v.model || "历史版本"} · ${timeLabel}`;
+      main.append(
+        element("strong", "artifact-title", headText),
+        element("span", "env-item-meta", v.preview || "")
+      );
+      const actions = element("div", "env-item-actions");
+      const diffBtn = element("button", "chip-btn", "对比当前");
+      diffBtn.type = "button";
+      diffBtn.addEventListener("click", async () => {
+        try {
+          const diff = await backend.diffVersion(project.id, v.id);
+          if (diffEl) {
+            const summary = `与当前版本对比：+${diff.added} 行 / -${diff.removed} 行（未变 ${diff.unchanged} 行）\n\n`;
+            const body = (diff.lines || []).slice(0, 120).map(l => (l.type === "add" ? "+ " : l.type === "del" ? "- " : "  ") + l.text).join("\n");
+            diffEl.textContent = summary + body;
+            diffEl.hidden = false;
+          }
+        } catch (err) {
+          toast(errorText(err, "无法对比版本。"), true);
+        }
+      });
+      const restoreBtn = element("button", "chip-btn accent", "恢复");
+      restoreBtn.type = "button";
+      restoreBtn.addEventListener("click", async () => {
+        try {
+          const updated = await backend.restoreVersion(project.id, v.id);
+          storeProject(updated);
+          renderProject();
+          toast("已恢复所选历史版本（原当前版本已自动备份）。");
+          void renderVersionHistoryPanel();
+        } catch (err) {
+          toast(errorText(err, "恢复版本失败。"), true);
+        }
+      });
+      const delBtn = element("button", "chip-btn", "删除");
+      delBtn.type = "button";
+      delBtn.addEventListener("click", async () => {
+        try {
+          const updated = await backend.deleteVersion(project.id, v.id);
+          storeProject(updated);
+          void renderVersionHistoryPanel();
+        } catch (err) {
+          toast(errorText(err, "删除历史版本失败。"), true);
+        }
+      });
+      actions.append(diffBtn, restoreBtn, delBtn);
+      row.append(main, actions);
+      return row;
+    }));
+  } catch (error) {
+    listEl.replaceChildren(element("p", "panel-hint", "无法读取版本历史：" + errorText(error, "")));
+  }
+}
+
+$("status-history")?.addEventListener("click", () => {
+  const panel = $("version-history-panel");
+  if (!panel) return;
+  panel.hidden = !panel.hidden;
+  if (!panel.hidden) void renderVersionHistoryPanel();
+});
+$("version-history-close")?.addEventListener("click", () => {
+  if ($("version-history-panel")) $("version-history-panel").hidden = true;
+});
+
 $("status-regenerate").addEventListener("click", () => generate(false));
 $("incremental-recompute").addEventListener("click", async () => {
   const project = selected();
@@ -7109,6 +7303,7 @@ async function showProviderSettings(provider, { preserveVision = false } = {}) {
   $("compat-vision").hidden = !compat;
   syncModelClearAndHint(status);
   if ($("compat-probe-status")) $("compat-probe-status").textContent = "";
+  if ($("text-test-status")) { $("text-test-status").textContent = ""; $("text-test-status").className = "panel-hint"; }
   if (!preserveVision) {
     const visionMode = status.visionMode === "custom" ? "custom" : "follow";
     if ($("vision-mode")) $("vision-mode").value = visionMode;
@@ -7121,6 +7316,7 @@ async function showProviderSettings(provider, { preserveVision = false } = {}) {
       $("vision-clear").disabled = !status.hasSavedVisionKey;
     }
     if ($("vision-probe-status")) $("vision-probe-status").textContent = "";
+    if ($("vision-test-status")) { $("vision-test-status").textContent = ""; $("vision-test-status").className = "panel-hint"; }
     syncVisionHint(status);
   }
 }
@@ -7318,15 +7514,57 @@ $("vision-probe-models").addEventListener("click", async () => {
   }
 });
 
-function applyLocalEndpointPreset(url, defaultHint) {
+function applyLocalEndpointPreset(url, defaultHint, suggestedModel = "") {
   if ($("model-base")) $("model-base").value = url;
+  if (suggestedModel && $("model-name") && !$("model-name").value.trim()) $("model-name").value = suggestedModel;
   if ($("model-error")) $("model-error").textContent = "";
   if ($("compat-probe-status")) $("compat-probe-status").textContent = defaultHint;
+  if ($("text-test-status")) { $("text-test-status").textContent = ""; $("text-test-status").className = "panel-hint"; }
 }
+$("preset-compat-siliconflow")?.addEventListener("click", () => applyLocalEndpointPreset("https://api.siliconflow.cn/v1", "已填入硅基流动地址，请填写 API 密钥与模型名。", "Qwen/Qwen2.5-72B-Instruct"));
+$("preset-compat-zhipu")?.addEventListener("click", () => applyLocalEndpointPreset("https://open.bigmodel.cn/api/paas/v4", "已填入智谱 GLM 地址，请填写 API 密钥与模型名。", "glm-4-flash"));
+$("preset-compat-dashscope")?.addEventListener("click", () => applyLocalEndpointPreset("https://dashscope.aliyuncs.com/compatible-mode/v1", "已填入阿里百炼兼容地址，请填写 API 密钥与模型名。", "qwen-plus"));
+$("preset-compat-ark")?.addEventListener("click", () => applyLocalEndpointPreset("https://ark.cn-beijing.volces.com/api/v3", "已填入火山方舟兼容地址，请填写 API 密钥与推理接入点/模型名。"));
+$("preset-compat-openrouter")?.addEventListener("click", () => applyLocalEndpointPreset("https://openrouter.ai/api/v1", "已填入 OpenRouter 地址，请填写 API 密钥与模型名。", "deepseek/deepseek-chat"));
 $("preset-local-llamacpp")?.addEventListener("click", () => applyLocalEndpointPreset("http://127.0.0.1:8080/v1", "已填入 llama.cpp 默认地址，无需 API 密钥；可点「探测本地模型」自动读取。"));
 $("preset-local-ollama")?.addEventListener("click", () => applyLocalEndpointPreset("http://127.0.0.1:11434/v1", "已填入 Ollama 默认地址，无需 API 密钥；可点「探测本地模型」自动读取。"));
 $("preset-local-vllm")?.addEventListener("click", () => applyLocalEndpointPreset("http://127.0.0.1:8000/v1", "已填入 vLLM / SGLang 默认地址，无需 API 密钥；可点「探测本地模型」自动读取。"));
 $("preset-local-lmstudio")?.addEventListener("click", () => applyLocalEndpointPreset("http://127.0.0.1:1234/v1", "已填入 LM Studio 默认地址，无需 API 密钥；可点「探测本地模型」自动读取。"));
+
+async function runModelConnectionTest(target, statusEl, buttonEl, { useSavedOnly = false } = {}) {
+  if (!statusEl) return;
+  if (buttonEl) buttonEl.disabled = true;
+  statusEl.className = "panel-hint";
+  statusEl.textContent = target === "vision" ? "正在测试视觉模型连接（发送 1×1 测试图）…" : "正在测试文本模型连接…";
+  try {
+    const payload = useSavedOnly
+      ? { target, useSavedOnly: true }
+      : {
+          target,
+          provider: $("model-provider")?.value || "deepseek",
+          baseUrl: $("model-base")?.value || "",
+          model: $("model-name")?.value || "",
+          visionModel: $("model-vision")?.value || "",
+          key: $("model-key")?.value || "",
+          clearKey: Boolean($("model-clear")?.checked),
+          visionMode: $("vision-mode")?.value || "follow",
+          visionBaseUrl: $("vision-base")?.value || "",
+          visionServiceModel: $("vision-model")?.value || "",
+          visionKey: $("vision-key")?.value || "",
+          clearVisionKey: Boolean($("vision-clear")?.checked)
+        };
+    const res = await backend.testModelConnection(payload);
+    statusEl.className = "panel-hint test-status-ok";
+    statusEl.textContent = "✓ " + (res?.detail || "连接成功");
+  } catch (error) {
+    statusEl.className = "panel-hint test-status-err";
+    statusEl.textContent = "✗ " + errorText(error, "连接测试失败。");
+  } finally {
+    if (buttonEl) buttonEl.disabled = false;
+  }
+}
+$("test-text-model")?.addEventListener("click", () => runModelConnectionTest("text", $("text-test-status"), $("test-text-model")));
+$("test-vision-model")?.addEventListener("click", () => runModelConnectionTest("vision", $("vision-test-status"), $("test-vision-model")));
 $("probe-compat-models")?.addEventListener("click", async () => {
   const statusEl = $("compat-probe-status");
   if (statusEl) statusEl.textContent = "正在探测模型列表…";
@@ -7414,6 +7652,35 @@ async function offerLocalModel() {
     // 本机服务未启动时继续正常打开工作区。
   }
 }
+
+async function refreshOnboardingBanner() {
+  const banner = $("onboarding-banner");
+  if (!banner) return;
+  if (window.PIANKE_WEB) {
+    banner.hidden = true;
+    return;
+  }
+  try {
+    const state = await backend.onboardingStatus();
+    banner.hidden = Boolean(state?.completed);
+  } catch {
+    banner.hidden = true;
+  }
+}
+
+$("onboarding-open-wizard")?.addEventListener("click", () => {
+  gotoPage("integration");
+  renderIntegrationPage();
+});
+$("onboarding-try-demo")?.addEventListener("click", () => openDemo());
+$("onboarding-dismiss")?.addEventListener("click", async () => {
+  try {
+    await backend.saveOnboardingState({ completed: true });
+    if ($("onboarding-banner")) $("onboarding-banner").hidden = true;
+  } catch (error) {
+    toast(errorText(error, "无法保存引导状态。"), true);
+  }
+});
 
 let startupWarningShown = false;
 
@@ -7515,6 +7782,7 @@ async function start() {
     renderCollections();
     updateModelStatus(response);
     if (!configured) void offerLocalModel();
+    void refreshOnboardingBanner();
     for (const project of response.projects) projects.set(project.id, project);
     const previous = previousSelection();
     const initialId = projects.has(previous) ? previous : projects.keys().next().value;
@@ -7763,25 +8031,163 @@ for (const [button, page] of [["market-close", "content"], ["usage-close", "cont
   $(button).addEventListener("click", () => gotoPage(page));
 }
 
-// 环境自检：主进程真实执行版本命令后回填。
-async function renderIntegrationPage() {
-  const host = $("env-list");
-  host.replaceChildren(element("p", "panel-hint", "正在检测…"));
-  try {
-    const { items } = await backend.envStatus();
-    host.replaceChildren(...items.map(item => {
-      const row = element("div", "artifact-row library-row");
-      const name = element("span", "artifact-title", item.label + " · " + item.hint);
-      const state = element("span", "artifact-kind", item.ok ? "可用" : "不可用");
-      state.classList.add(item.ok ? "ok" : "bad");
-      const detail = element("span", "artifact-time", item.detail || "");
-      row.append(name, state, detail);
-      return row;
-    }));
-  } catch (error) {
-    host.replaceChildren(element("p", "panel-hint", "无法读取环境状态：" + errorText(error, "")));
+// 环境自检与首次引导：主进程真实执行版本命令后回填，并联动模型、示例与浏览器插件。
+function highlightWizardStep(stepNumber) {
+  const step = Math.max(1, Math.min(4, Number(stepNumber) || 1));
+  for (const pill of document.querySelectorAll("#onboarding-stepper [data-wizard-step]")) {
+    pill.classList.toggle("active", Number(pill.dataset.wizardStep) === step);
+  }
+  const target = $("wizard-step-" + step);
+  if (target && typeof target.scrollIntoView === "function") {
+    try { target.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch { /* ignore in jsdom */ }
   }
 }
+
+async function renderIntegrationPage() {
+  const host = $("env-list");
+  const summaryEl = $("env-summary");
+  host.replaceChildren(element("p", "panel-hint", "正在检测…"));
+  if (summaryEl) summaryEl.textContent = "正在检测本机工具…";
+
+  try {
+    const [{ items = [], summary }, status, ob, lan] = await Promise.all([
+      backend.envStatus(),
+      backend.modelStatus().catch(() => null),
+      backend.onboardingStatus().catch(() => ({ completed: false, skippedModel: false, lastStep: 1 })),
+      backend.lanStatus().catch(() => null)
+    ]);
+
+    if (summaryEl) {
+      const readyCount = summary?.ready ?? items.filter(i => i.ok).length;
+      const missingReq = summary?.missingRequired || [];
+      summaryEl.textContent = `已就绪 ${readyCount} / ${items.length} 项` +
+        (missingReq.length ? ` · 建议优先安装核心媒体工具（${missingReq.join("、")}）` : " · 核心媒体工具已就绪，其余按需安装即可");
+    }
+
+    host.replaceChildren(...items.map(item => {
+      const row = element("div", "env-item-row");
+      const main = element("div", "env-item-main");
+      const head = element("div", "env-item-head");
+      const title = element("strong", "artifact-title", item.label);
+      const state = element("span", "artifact-kind", item.ok ? "可用" : (item.required ? "建议安装" : "未安装（可选）"));
+      state.classList.add(item.ok ? "ok" : "bad");
+      head.append(title, state);
+      if (item.envVar) {
+        head.append(element("span", "env-item-meta", "环境变量：" + item.envVar));
+      }
+      const desc = element("span", "env-item-meta", item.hint + (item.detail ? " · " + item.detail : ""));
+      main.append(head, desc);
+      if (item.ok && item.resolvedPath) {
+        main.append(element("span", "env-item-meta", "定位路径：" + item.resolvedPath));
+      }
+      const actions = element("div", "env-item-actions");
+      if (!item.ok && item.installCmd) {
+        const copyBtn = element("button", "chip-btn", "复制安装命令");
+        copyBtn.type = "button";
+        copyBtn.title = item.installCmd;
+        copyBtn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(item.installCmd);
+            toast("已复制安装命令：" + item.installCmd);
+          } catch {
+            toast("安装命令：" + item.installCmd);
+          }
+        });
+        actions.append(copyBtn);
+      }
+      if (!item.ok && item.installUrl && !window.PIANKE_WEB) {
+        const openBtn = element("button", "chip-btn", "安装说明");
+        openBtn.type = "button";
+        openBtn.addEventListener("click", () => {
+          void backend.openExternal(item.installUrl).catch(err => toast(errorText(err, "无法打开链接。"), true));
+        });
+        actions.append(openBtn);
+      }
+      row.append(main, actions);
+      return row;
+    }));
+
+    const modelSummaryEl = $("wizard-model-summary");
+    if (modelSummaryEl) {
+      if (status?.configured) {
+        const serviceName = status.provider === "deepseek" ? "DeepSeek" : status.provider === "openai" ? "OpenAI" : (status.isLocal ? "本机兼容服务" : "兼容接口");
+        const visionDesc = status.visionMode === "custom"
+          ? `独立视觉服务（${status.visionServiceModel || "未填模型"}）`
+          : (status.visionModel ? `兼容视觉模型（${status.visionModel}）` : "跟随文本模型");
+        modelSummaryEl.textContent = `文本模型已配置：${serviceName} · ${status.model || "默认"} ｜ 视觉服务：${visionDesc}`;
+      } else if (ob?.skippedModel) {
+        modelSummaryEl.textContent = "当前已跳过模型配置（离线播放、字幕校对、搜索和导出均可直接使用；随时可到设置补充模型）。";
+      } else {
+        modelSummaryEl.textContent = "尚未配置 AI 模型密钥。你可以点击「前往模型设置」配置 DeepSeek / OpenAI / 本机模型，或先点「跳过」。";
+      }
+    }
+
+    const extStatusEl = $("wizard-ext-status");
+    if (extStatusEl && lan) {
+      const localUrl = lan.port && lan.token ? `http://127.0.0.1:${lan.port}/?t=${lan.token}` : "";
+      extStatusEl.dataset.localUrl = localUrl;
+      if (localUrl) {
+        extStatusEl.textContent = `本机扩展服务已就绪（端口 ${lan.port}）。在 Chrome / Edge 打开扩展管理页 → 开启开发人员模式 → 加载仓库中的 extension/ 目录 → 点下方按钮复制连接地址粘贴即可。`;
+      }
+    }
+
+    const progressEl = $("onboarding-progress");
+    if (progressEl) {
+      progressEl.textContent = ob?.completed ? "已完成首次引导（随时可回来复检）" : "未完成首次引导";
+    }
+  } catch (error) {
+    host.replaceChildren(element("p", "panel-hint", "无法读取环境状态：" + errorText(error, "")));
+    if (summaryEl) summaryEl.textContent = "检测失败：" + errorText(error, "");
+  }
+}
+
+for (const pill of document.querySelectorAll("#onboarding-stepper [data-wizard-step]")) {
+  pill.addEventListener("click", () => {
+    const step = Number(pill.dataset.wizardStep) || 1;
+    highlightWizardStep(step);
+    if (!window.PIANKE_WEB) void backend.saveOnboardingState({ lastStep: step }).catch(() => {});
+  });
+}
+$("wizard-open-settings")?.addEventListener("click", () => { gotoPage("settings"); void loadSettingsPage(); });
+$("wizard-test-text")?.addEventListener("click", () => runModelConnectionTest("text", $("wizard-model-test-status"), $("wizard-test-text"), { useSavedOnly: true }));
+$("wizard-test-vision")?.addEventListener("click", () => runModelConnectionTest("vision", $("wizard-model-test-status"), $("wizard-test-vision"), { useSavedOnly: true }));
+$("wizard-skip-model")?.addEventListener("click", async () => {
+  try {
+    await backend.saveOnboardingState({ skippedModel: true, lastStep: 3 });
+    toast("已跳过模型配置，可先体验本地视频、字幕校对和全库搜索。");
+    highlightWizardStep(3);
+    void renderIntegrationPage();
+  } catch (error) {
+    toast(errorText(error, "无法保存跳过状态。"), true);
+  }
+});
+$("wizard-open-demo")?.addEventListener("click", () => openDemo());
+$("wizard-import-local")?.addEventListener("click", () => $("new-project")?.click());
+$("wizard-open-new")?.addEventListener("click", () => gotoPage("new"));
+$("wizard-copy-ext-url")?.addEventListener("click", async () => {
+  try {
+    const lan = await backend.lanStatus();
+    if (!lan?.port || !lan?.token) {
+      toast("本机扩展服务暂未启动，请在桌面端重启片刻后再试。", true);
+      return;
+    }
+    const localUrl = `http://127.0.0.1:${lan.port}/?t=${lan.token}`;
+    await navigator.clipboard.writeText(localUrl);
+    toast("已复制扩展/本机连接地址");
+  } catch (error) {
+    toast(errorText(error, "复制扩展地址失败。"), true);
+  }
+});
+$("wizard-complete")?.addEventListener("click", async () => {
+  try {
+    await backend.saveOnboardingState({ completed: true, lastStep: 4 });
+    if ($("onboarding-banner")) $("onboarding-banner").hidden = true;
+    toast("首次引导已完成，祝学习愉快！");
+    gotoPage("content");
+  } catch (error) {
+    toast(errorText(error, "无法保存引导完成状态。"), true);
+  }
+});
 
 $("integration-open").addEventListener("click", () => { gotoPage("integration"); renderIntegrationPage(); });
 $("integration-refresh").addEventListener("click", () => renderIntegrationPage());
