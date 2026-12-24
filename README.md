@@ -255,6 +255,10 @@ npm run package           # 打包 Windows x64 应用，输出到 build/
 
 欢迎在 [Issues](https://github.com/dan-jun/pianke/issues) 报告问题、提出建议，或阅读[贡献指南](CONTRIBUTING.md)后提交 Pull Request。复现问题时请提供系统版本、操作步骤和脱敏后的报错。安全漏洞请按[安全政策](SECURITY.md)私下报告。
 
-感谢每一位贡献代码、测试和反馈的朋友。感谢 BibiGPT 带来的产品灵感，以及 KaTeX、jsMind、Mind Elixir、regenerator 和 Video Knowledge Studio 等开源项目。
+## 致谢
+
+- 感谢 [BibiGPT](https://github.com/JimmyLv/BibiGPT-v1) 等同类产品带来的产品灵感；本项目未使用其代码或资源。
+- 感谢 [KaTeX](https://katex.org/)、[jsMind](https://github.com/hizzgdev/jsmind)、[Mind Elixir](https://github.com/SSShooter/mind-elixir-core)、regenerator 与 Video Knowledge Studio 等开源项目。
+- 感谢每一位贡献代码、测试、反馈和建议的朋友，以及在开发、测试和文档整理过程中提供帮助的 AI 工具（DeepSeek Harness、OpenAI Codex / GPT-6.3 Astra）。
 
 [MIT 许可证](LICENSE) · [第三方组件与许可](THIRD_PARTY_NOTICES.md) · [行为准则](CODE_OF_CONDUCT.md) · [Star 历史](https://star-history.com/#dan-jun/pianke&Date)
