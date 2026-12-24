@@ -10,7 +10,7 @@ production/runtime/
 build/
 .agents/
 .specify/
-specs/
+/specs/
 .env
 .env.*
 !.env.example
