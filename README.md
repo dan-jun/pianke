@@ -1,184 +1,252 @@
 <div align="center">
 
-<img src="extension/icons/icon128.png" width="112" alt="Pianke logo" />
+<img src="extension/icons/icon128.png" width="96" alt="片刻图标">
 
-# 片刻 · Pianke
+# 片刻 · Pianke ▶
 
-**把视频、播客、网盘和网页，变成可检索、可对话、可导出的本地学习工作台**
+**把一堂课整理成笔记，点时间戳回到原片。**
 
-[使用指南](docs/guide.md) · [架构说明](docs/architecture.md) · [隐私说明](docs/privacy.md) · [数据结构](docs/data-structures.md) · [下载 Release](https://github.com/dan-jun/pianke/releases)
+本地优先的 Windows 视频学习与字幕工作台
 
-[![License](https://img.shields.io/github/license/dan-jun/pianke?color=2ea44f)](LICENSE)
-[![Latest release](https://img.shields.io/github/v/release/dan-jun/pianke?color=ff4f8b&display_name=tag)](https://github.com/dan-jun/pianke/releases)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078d4)](#环境要求)
-[![Node](https://img.shields.io/badge/node-%E2%89%A526-339933)](#环境要求)
-[![Tests](https://img.shields.io/badge/tests-695-2ea44f)](.github/workflows/verify.yml)
+*Edit subtitles, take timestamped notes, and search across your video library on Windows.*
+
+[快速开始](#快速开始) · [使用指南](docs/guide.md) · [浏览器扩展](extension/README.md) · [文档](docs/) · [v0.1.0](https://github.com/dan-jun/pianke/releases/tag/v0.1.0) · [参与贡献](CONTRIBUTING.md)
+
+[![MIT License](https://img.shields.io/badge/license-MIT-238636)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/dan-jun/pianke?display_name=tag&color=d94675)](https://github.com/dan-jun/pianke/releases)
+[![Windows 10/11 x64](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D4)](#快速开始)
+[![Node.js 26+](https://img.shields.io/badge/Node.js-26%2B-33803D)](package.json)
+[![695 tests](https://img.shields.io/badge/tests-695-5263B6)](#开发与测试)
 
 </div>
 
-![片刻主界面：视频、字幕、AI 笔记和导出](docs/screenshots/home.png)
+![片刻桌面端主界面：视频、字幕、AI 笔记与学习卡](docs/screenshots/workspace.png)
 
-> 🎉 **片刻（Pianke）** 是一个本地优先的 Windows 视频学习工作台：导入 B 站 / YouTube / 本地视频 / 播客 / 网盘 / PDF / 网页，自动整理字幕，生成带时间戳的 AI 总结、问答、学习卡和思维导图。项目数据保存在自己的电脑上，模型服务自己选择、API 密钥自己掌握。
+*以下截图均来自片刻 Windows 桌面端的实际界面，使用本地项目数据截取。*
 
-**灵感与定位：** 产品形态参考了 BibiGPT 等 AI 音视频学习工具，但片刻把重点放在 **Windows 桌面端、本地数据、完整字幕工作流和可自由配置的模型服务** 上；一个不需要注册账号、不依赖本项目云端服务的本地学习工具。
+> **第一次使用？** v0.1.0 暂无预编译 Windows 安装包。按[源码启动步骤](#快速开始)运行后，用一段本地视频和一份字幕就能试用校对、检索和导出，无需注册或配置模型。
 
----
+## 为什么用片刻
 
-## ✨ 为什么是片刻？
+- **复习一门课** · 只记得老师说过的一个词？在全库搜索字幕，点中结果，播放器就跳到那一集、那一句。
+- **整理一份双语字幕** · 先对齐声音和字幕，再统一改正人名、术语，逐句审译。交付前可以预览哪些句子缺译文、哪些会超过两行。
+- **把录课变成讲义** · 按幻灯片换页提取画面，配上对应时段的字幕作为讲者备注，导出能在浏览器里翻阅的课件。
 
-- **🔒 本地优先**：项目、字幕、笔记、导出记录和设置都在本机；不注册云端账号，密钥经 Electron `safeStorage` 加密保存。
-- **🧰 不只是一个“总结”按钮**：从导入、转写、校对、翻译到总结、问答、学习卡、导图和成品导出，是一条完整链路。
-- **🎛 模型自由**：DeepSeek、OpenAI 或任意兼容 Chat Completions / Responses 的服务；视觉模型可单独配置；也可以接本机兼容接口。
-- **🎬 面向真实课程**：长字幕分段、少样本长文生成、时间戳回跳、版本化输出、字幕工作室、PPTX 与 HTML 课件。
-- **🛠 可复现的工程**：695 项自动化测试、Windows CI、pre-commit 检查、开源 MIT 许可证。
+### 从一键总结到自己的资料库
 
-## 🚀 本项目额外/更侧重的功能
+片刻把总结前的素材整理、字幕校对，以及总结后的复习和课件制作，都放在同一个本地项目里。
 
-与云端音视频总结工具相比，片刻把下面这些能力也做进了本地桌面应用：
+| 你想做什么 | 片刻提供的工具 |
+| --- | --- |
+| 自己保管资料 | Windows 桌面端在本机保存项目、笔记和设置，无项目账号、无遥测 |
+| 收齐整套课程 | 分集选取、网盘导入、订阅、目录监控、录音录屏和网页采集 |
+| 从声音和画面找线索 | 本机语音转写、关键帧提取，以及借助视觉模型识别硬字幕、解读画面 |
+| 精修到可以交付 | 字幕工作室支持逐句审核、批量改错、校时、补缺、双语导出和烧录 |
+| 跨项目复习 | 合集、标签、按相关性排序的全文检索、时间笔记、高光和学习卡 |
+| 继续创作 | 图文笔记、PPTX、HTML 课件、双人讲解、视频分镜与渲染 |
+| 选择模型和控制费用 | 文本与视觉模型可分开配置，支持本机服务，按实际用量和自填单价估算费用 |
+| 换个屏幕学习 | Chrome / Edge 扩展负责采集，手机和平板可通过局域网浏览器回看 |
+| 检查实现 | MIT 开源，提供 695 项测试、Windows 持续集成、提交前检查和索引基准 |
 
-| 方向 | 片刻的做法 |
-|---|---|
-| **本地数据与隐私** | 本地项目库、本地设置、本地导出；密钥经 `safeStorage` 加密；没有本项目账号体系，也不收集遥测 |
-| **深度字幕工作流** | 字幕工作室支持校对、正则查找替换、批量改错、智能分段、按句数/间隔/字数分组、时间偏移、导入替换/补缺、撤销、五格式 × 原译文/双语导出、烧录预览 |
-| **本地语音与视觉** | 本机 faster-whisper 转写、逐句翻译、硬字幕 OCR、画面问答、画面摘要、关键帧抽取 |
-| **多来源采集** | 本地文件、批量导入、B 站多 P/合集（yt-dlp）、百度网盘开放平台、百度分享、夸克分享、播客、PDF、RSS、文件夹监控、麦克风/摄像头/屏幕录制 |
-| **本地知识管理** | 内容库、合集、标签、全库 BM25 检索、时间笔记、高光、选题与自定义提示词；内置区间索引/倒排索引/堆/并查集/图等手写数据结构 |
-| **视频与课件制作** | PPTX、HTML 课件、视频分镜与渲染、双人讲解、片段/音频导出、字幕烧录、照片故事、配图生成 |
-| **模型接口自由** | DeepSeek / OpenAI / 自定义兼容地址，文本与视觉模型分开配置；联网搜索支持 DeepSeek / Tavily / SearXNG；按真实 token 记账，可自行填写单价估算费用 |
-| **多端访问** | 桌面 Electron 应用 + 手机/平板通过局域网 Web 访问（随机令牌 + 接口白名单）+ Chrome/Edge 浏览器扩展 |
+![概览页：本机项目、字幕、总结与产出统计](docs/screenshots/home.png)
 
-## 🧭 功能总览
+## 快速开始
 
-### 🎬 导入与采集
-
-- 本地视频 / 音频 / 字幕；批量导入；文件夹监控
-- 链接导入：B 站（含多 P / 合集 / 分集）、YouTube 等 yt-dlp 支持的公开地址
-- 百度网盘（开放平台授权）、百度分享、夸克分享
-- 播客 / 小宇宙、PDF / 论文、RSS / Atom 订阅
-- 麦克风、摄像头、屏幕录制
-- Chrome / Edge 浏览器扩展：从视频页或网页直接导入片刻
-
-### 📝 字幕与转写
-
-- 本机语音转字幕（faster-whisper，模型与模式可选）
-- 逐句翻译、双语字幕、硬字幕 OCR
-- 字幕工作室：校对、查找替换、批量改错、智能分段、字幕分组、时间偏移、导入与合并、撤销/保存
-- 导出 SRT / VTT / TXT / LRC / JSON（原字幕 / 译文 / 双语）
-- 烧录字幕、字幕样式、片段导出、音频提取、截图
-
-### 🤖 AI 学习
-
-- 字幕总结、章节、全文细读、开头速览、深度笔记、文章
-- 多轮问答、Agent 模式、联网搜索与引用
-- 学习卡、思维导图、视觉化总结、画面摘要、画面问答
-- 长视频分段生成、增量局部重算、引用校验
-- 图片生成、照片故事、播客 / 双人讲解草稿
-- 用量页显示真实 token 消耗与按自填单价估算的费用
-
-### 🗂 知识库与检索
-
-- 项目库、内容库、合集、标签、产出物库
-- 全库检索（BM25，按库版本缓存索引）
-- 播放时字幕定位（区间索引）
-- 时间笔记、高光笔记、学习卡
-- 数据结构的复杂度对照与真实基准：见 [docs/data-structures.md](docs/data-structures.md)
-
-### 📤 导出与投递
-
-- Markdown 笔记、自定义内容块、图片与引用
-- 写入本地笔记库（如 Obsidian 目录）
-- Notion / Obsidian / Webhook 投递（需自行配置 Token 或地址）
-- PPTX、HTML 课件、视频片段、M4A 音频、烧录字幕视频
-- 导出记录与产出物库
-
-## 🧱 能力边界
-
-- 支持本地文件和**公开可访问**的视频/音频链接；不支持私密、付费墙或 DRM 视频。
-- **仅支持 Windows 10/11 x64**；macOS / Linux 尚未适配。
-- 没有独立的手机 App；手机端通过局域网 Web 访问，需要电脑端保持运行。
-- 字幕目前是“原字幕 + 一份译文”，没有多语言字幕轨；没有云同步、在线协作或云端账号。
-- Notion / Obsidian / Webhook 投递需要用户自己提供 Token / 地址；部分第三方站点接口会随上游变化。
-- 模型输出可能出错，请核对重要结论；本项目不保证生成内容的准确性。
-- v0.1.0 Release 暂未附预编译 Windows 安装包，需从源码运行或自行打包。
-
-## 💻 环境要求
-
-- **系统**：Windows 10/11 x64
-- **Node.js**：26 或更高版本（开发、测试与打包）
-- **可选外部工具**（缺少时对应功能不可用）：
-  - `ffmpeg` / `ffprobe`：截图、片段、烧录字幕、音频提取、视频制作等；可用 `PIANKE_FFMPEG` / `PIANKE_FFPROBE` 指定路径
-  - `yt-dlp`：链接导入
-  - Python 3.12+ 及语音/文档依赖：本机语音转字幕、PDF、PPTX、视频制作等
-- 模型服务：在应用「设置」里填写自己账号的 API 密钥；支持 DeepSeek、OpenAI 或兼容接口
-
-## ⚡ 快速开始
+准备 **Windows 10/11 x64、Git 和 Node.js 26+**。在 PowerShell 中运行以下命令，项目会安装 Electron 44.13.3。
 
 ```powershell
 git clone https://github.com/dan-jun/pianke.git
 cd pianke
 npm install
-npm start          # 启动 Electron 桌面应用
-npm test           # 运行自动化测试
-npm run package    # 打包为 build/ 下的 Windows 应用
+npm start
 ```
 
-首次启动后，在设置里配置模型服务；没有模型密钥时，仍可使用本地项目、字幕编辑、导入和导出功能。
+**试一次时间戳回跳**
 
-## ⚙️ 配置
+1. 点击「新建项目」，选择本地视频并导入对应的 SRT 或 VTT 字幕。
+2. 播放到想复习的位置，写一条「时间笔记」。拖动播放进度，再点击笔记的时间戳回到原处。
+3. 打开「搜索」，输入一句字幕里的关键词，点击结果回看上下文。要带走字幕，可在「字幕工作室」选择格式导出。
 
-| 配置 | 位置 | 说明 |
-|---|---|---|
-| 文本模型 | 设置 → 模型 | DeepSeek、OpenAI 或兼容接口；支持本机 loopback 服务 |
-| 视觉模型 | 设置 → 模型 | 画面问答、画面摘要、硬字幕 OCR；可独立于文本模型 |
-| 联网搜索 | 设置 → 联网搜索 | DeepSeek、Tavily 或自建 SearXNG |
-| 百度网盘 | 设置 → 百度网盘 | 开放平台 AppKey / SecretKey，用 OAuth 授权 |
-| 字幕 / 转写 | 设置 / 环境自检 | 本机转写模式、模型目录、下载目录、字幕样式等 |
-| 笔记投递 | 设置 → 导出 | Notion Token、Obsidian 仓库、Webhook 地址与签名密钥 |
+### 按需安装外部工具
 
-API 密钥由 Electron `safeStorage` 加密保存在 `%APPDATA%\Pianke`，不写入仓库；详见 [docs/privacy.md](docs/privacy.md)。
+打开「环境自检」查看本机哪些工具已就绪。涉及 Python 的功能建议使用 **Python 3.12+**，并按用途安装依赖。
 
-## 🧪 开发与测试
+| 用途 | 需要准备 |
+| --- | --- |
+| 截图、抽帧、剪片段、提取音频、烧录 | `ffmpeg` 和 `ffprobe`，可用 `PIANKE_FFMPEG`、`PIANKE_FFPROBE` 指定路径 |
+| 导入公开视频链接 | 本机可执行的 `yt-dlp` |
+| 本机语音转字幕 | Python、`faster-whisper` 和语音模型，可用 `PIANKE_PYTHON` 指定解释器 |
+| 读取 PDF、生成 PPTX | 分别需要 `PyMuPDF` 和 `python-pptx` |
+| 生成分镜、渲染视频 | 独立的[视频制作环境](docs/guide.md#外部依赖)，未就绪时仍可编辑脚本 |
 
-```powershell
-npm test                    # Node 内置测试运行器：695 项（694 通过、1 项因 Windows 符号链接跳过）
-node --check main.cjs       # 检查单个 JS 文件语法
-python tests/verify.py      # 完整桌面门禁：Electron E2E / 录屏 / 手机 Web（需要真实桌面环境）
-```
+![环境自检：ffmpeg、yt-dlp、Python、语音环境与制作环境](docs/screenshots/integration.png)
 
-- CI 在 Windows runner 上安装 ffmpeg、PyMuPDF 后运行 `npm test`；工作流见 `.github/workflows/verify.yml`。
-- 当前没有配置 ESLint / 类型检查；项目使用 CommonJS + 原生浏览器脚本，结构见 [docs/architecture.md](docs/architecture.md)。
-- 可复现的数据结构基准：`node bench/run-bench.cjs`。
+## 从素材到成品
 
-## 🗂 项目结构
+### 01 · 导入课程、播客和文献
+
+| 来源 | 怎么导入 |
+| --- | --- |
+| 本地与现场 | 添加视频、音频或字幕，批量导入视频，或监控文件夹自动收取新素材。也可录制麦克风、摄像头或屏幕 |
+| 视频网站 | 粘贴 B 站、YouTube 等受 yt-dlp 支持的公开链接。B 站多 P 和合集可按分集选择 |
+| 网盘 | 授权百度网盘后浏览自己的目录，或粘贴百度、夸克分享链接。同目录同名的 SRT / VTT 可自动配对 |
+| 播客与阅读 | 导入小宇宙等播客、网页正文、PDF 论文。添加 RSS / Atom 订阅后，手动检查更新并选择条目导入 |
+
+**在浏览器里边看边记** · 按[扩展安装指南](extension/README.md)加载 Chrome / Edge 扩展（MV3）。在桌面端「设置 → 手机与浏览器扩展访问」复制「扩展/本机地址」，粘贴到扩展侧边栏连接。在支持的 B 站和 YouTube 视频页可一键提取可用字幕并总结，实时查看进度，点击总结里的时间戳跳回网页播放器。
+
+![新建导入：链接、本地文件、播客与网盘](docs/screenshots/import.png)
+
+### 02 · 校好字幕，再开始翻译
+
+有字幕就直接编辑。没有字幕时，可选模型和转写模式，用 **faster-whisper** 在本机把语音转成文字。如果字幕已经嵌进画面，可在无字幕的项目中指定识别区域，按间隔抽帧，交给视觉模型识别文字（OCR）。识别结果带时间信息，可以继续校对和逐句翻译。
+
+<details>
+<summary><strong>展开字幕工作室操作清单</strong> · 从校时、审校到五种格式导出</summary>
+
+| 操作 | 细节 |
+| --- | --- |
+| 导入与补缺 | 导入 SRT / VTT，预览时间重叠、整体偏差和超出片长的句子，再整份替换或只补空缺 |
+| 整体校时 | 提前或延后 0.5、1、2、5 秒，先看首句新时间和会被截到零点的句数 |
+| 统一术语 | `Ctrl+F` 查找，支持区分大小写、正则表达式、上一个 / 下一个、仅替换当前或全部替换。可一次应用多条改错规则 |
+| 调整断句 | 长句按字符数、词数或时长拆分，短句按句数、相邻间隔或字数合并 |
+| 逐句审核 | ✓ 通过、✗ 待改，筛选待审或全部通过。AI 校对建议可逐条采纳、忽略或撤回 |
+| 长项目编辑 | 每页 300 句，可跳到指定句。`Ctrl+Z` 撤销批量操作，`Ctrl+S` 原地保存 |
+| 导出字幕 | SRT、VTT、TXT、LRC、JSON 均可选原字幕、译文或双语，也可一次导出五种格式 |
+| 烧录到视频 | 预览开头三句、缺译和长行情况，调整字号、位置与描边，再将字幕写入画面 |
+
+详见[字幕工作室说明](docs/subtitle-studio.md)。
+
+</details>
+
+![字幕工作室：逐句校对、校时、导出与烧录](docs/screenshots/subtitle-studio.png)
+
+### 03 · 从总结追问到原片
+
+- **先看结构**。用开头速览、字幕总结和章节定位重点，选中多个项目可批量总结。长内容支持分段生成，部分任务可在修改后只重算受影响的部分。
+- **再查证据**。围绕字幕多轮追问，点击时间引用回放原句。需要外部资料时可启用联网搜索，查看编号对应的来源。也可使用 Agent 模式处理多步问题。
+- **看懂没说出口的内容**。遇到板书、图表或演示操作，可结合当前画面和附近字幕提问，或从关键帧生成画面摘要。
+- **留给下次复习**。生成全文细读、深度笔记、文章、学习卡、思维导图或视觉化总结。按合集和标签整理项目，用时间笔记和高光标出值得重看的片段。
+
+![AI 对话：围绕字幕追问并点击时间戳回看](docs/screenshots/qa.png)
+
+![思维导图：从课程内容生成的结构化导图](docs/screenshots/mindmap.png)
+
+![学习卡：按难度复习的问题卡与答案](docs/screenshots/learning-cards.png)
+
+### 04 · 导出到日常使用的工具
+
+| 成品 | 去向与格式 |
+| --- | --- |
+| 图文笔记 | 自选内容块、图片与引用，导出 Markdown，或直接写入本地笔记库（如 Obsidian 目录） |
+| 第三方投递 | 在「导出内容」中投递到 Notion、生成 Obsidian 链接，或向 Webhook 地址发送内容 |
+| 演示课件 | 用「PPT 演示」生成 PPTX，或用「课件（截图+备注）」导出 HTML 和配套图片 |
+| 音视频素材 | 保存截图、截取视频片段、提取 M4A 音频，或导出烧录字幕的视频 |
+| 图文卡片 | 导出小红书风格图文卡片（HTML，含封面与分页） |
+| 讲解与创作 | 生成配图、照片故事、播客或双人讲解草稿，编辑讲解脚本后生成分镜并渲染视频 |
+
+在「记录」里查看生成历史，在「产出物库」里重新打开导出的文件。
+
+![导出菜单：字幕、笔记、课件、视频与图文卡片](docs/screenshots/export-menu.png)
+
+### 05 · 把整门课变成可检索的资料库
+
+本地项目库支持合集、标签与状态筛选；全库搜索覆盖所有项目的字幕，按 BM25 相关性排序，点结果可跳回项目对应时间点。时间笔记、高光笔记、学习卡和思维导图让复习不只靠重看。播放定位使用区间索引，全文搜索使用倒排索引 + BM25，实现与基准见 [docs/data-structures.md](docs/data-structures.md)。
+
+![内容库：全部项目、字幕与总结状态](docs/screenshots/library.png)
+
+![全库检索：按关键词找到字幕并跳回原片](docs/screenshots/search.png)
+
+## 配置与隐私
+
+在「设置」里按需连接服务。**项目默认保存在 `%APPDATA%\Pianke`，模型 API 密钥由 Electron `safeStorage` 使用当前 Windows 账户加密保存。** 密钥无需写入仓库，换电脑或账户后需重新填写。
+
+![设置：模型、视觉服务与手机/浏览器扩展访问](docs/screenshots/settings.png)
+
+| 功能 | 配置方法 |
+| --- | --- |
+| 文本生成 | 选择 DeepSeek、OpenAI 或自定义 OpenAI 兼容接口。也可连接本机回环地址上的兼容服务，如 `http://127.0.0.1:8080/v1` |
+| 视觉分析与配图 | 视觉模型可独立配置，负责画面问答、摘要与硬字幕识别。生成配图需另配兼容的图片生成接口 |
+| 联网搜索 | DeepSeek 可复用密钥，Tavily 需填写密钥，自建 SearXNG 需填写服务地址 |
+| 字幕与转写 | 检查本机语音环境，选择转写模型和模式。字幕样式在烧录对话框里调整 |
+| 百度网盘开放平台 | 填写 AppKey 和 SecretKey，打开授权页完成授权，再从新建页选文件 |
+| 百度 / 夸克分享 | 无需开放平台 AppKey，下载前需连接对应网盘账号。夸克下载还需预留临时转存空间 |
+| 第三方笔记投递 | Notion 需集成令牌和目标页面 ID，Obsidian 链接需仓库名，Webhook 需接收地址，可选签名密钥 |
+
+**哪些数据会离开电脑？** 使用远程模型时，相关字幕、提示词或画面会发送到所选服务。联网搜索会发送查询词，链接导入、网盘和第三方投递也会访问相应站点。详见[隐私与数据说明](docs/privacy.md)。
+
+**模型费用怎么算？** 「用量」按模型记录服务商返回的 token 数（模型处理文本的计量单位）。填入每百万 token 的输入和输出单价后才会估算费用，实际扣费以服务商账单为准。
+
+![用量：真实 token 统计与自填单价估算](docs/screenshots/usage.png)
+
+## 能力边界与常见问题
+
+**不注册、没有模型密钥，能做什么？**
+
+片刻没有账号体系，也不提供云同步或在线协作。本地项目、字幕编辑、检索和常规导出可独立使用。AI 功能需要自行配置可用的模型服务，片刻不附送模型额度。
+
+**能在手机上看吗？**
+
+桌面端仅支持 Windows 10/11 x64，没有独立手机 App。电脑保持运行，手机或平板连入同一可信局域网，在「设置 → 手机与浏览器扩展访问」复制地址，用移动浏览器打开即可回看和触发部分任务。选择本地文件、录屏、修改密钥等操作留在电脑端。
+
+> 局域网入口使用随机令牌和接口白名单，HTTP 传输没有 TLS 加密。请勿公开带令牌的地址，也不要把服务暴露到公网。
+
+**什么内容适合导入？**
+
+使用有权处理的本地素材、授权网盘文件和公开可访问的链接。请遵守版权和平台条款。第三方接口可能变化，不支持私密、付费墙或受数字版权保护的视频。
+
+**能保留几种译文？**
+
+每个项目支持原字幕和一份译文，可双语导出，暂不支持多语言字幕轨。
+
+**总结会覆盖每一句吗？**
+
+超长字幕在部分生成任务中会按时间抽样。引用校验也无法保证模型理解正确，重要结论请点击时间戳核对原片，联网答案请查阅原始来源。
+
+## 工作原理与项目结构
+
+桌面端和局域网网页共用同一套界面。两者通过不同入口调用电脑上的 Electron 主进程，由它读写项目、调度本机工具并连接已配置的服务。
 
 ```text
-main.cjs / preload.cjs           Electron 主进程、预加载桥与 IPC
-index.html / renderer.js        桌面界面与路由
-bridge.js / web.cjs / web-policy.cjs  手机/局域网 Web 入口与白名单
-ipc/                            按领域拆分的 IPC
-content.cjs / agent.cjs         生成、问答、Agent 与模型接入
-studio.cjs / proofread.cjs      字幕工作室与 AI 校对
-structures/                     区间索引、倒排索引/BM25、堆、并查集、图、LSH/MIH
-exporters/ / production.cjs     导出、课件与视频制作
-extension/                      Chrome / Edge 扩展
-vendor/                         KaTeX、jsMind、Mind Elixir 等第三方库
-docs/                           使用指南、架构、隐私、数据结构与模块说明
-tests/                          695 项测试与桌面实测脚本
+Electron 主进程 (main.cjs)
+├── 桌面界面       ← preload.cjs
+├── 本地 Web 服务  ← web.cjs
+│   ├── 手机 / 平板浏览器 (bridge.js)
+│   └── Chrome / Edge 扩展
+├── 本地项目库与媒体文件
+├── 媒体工具与 Python
+└── 模型、搜索与投递服务
 ```
 
-## 🤝 贡献、反馈与许可证
+| 从哪里读代码 | 相关文件 |
+| --- | --- |
+| 界面与导航 | [index.html](index.html) · [router.js](router.js) · [renderer.js](renderer.js) · [ui/](ui/) · 共 23 个页面，含嵌入播放 |
+| 主进程与访问权限 | [main.cjs](main.cjs) · [preload.cjs](preload.cjs) · [ipc/](ipc/) · [web-policy.cjs](web-policy.cjs) |
+| 字幕与生成 | [studio.cjs](studio.cjs) · [transcribe.cjs](transcribe.cjs) · [content.cjs](content.cjs) · [agent.cjs](agent.cjs) |
+| 检索与制作 | [search.cjs](search.cjs) · [structures/](structures/) · [exporters/](exporters/) · [production.cjs](production.cjs) |
 
-- 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md)
-- 安全问题：[SECURITY.md](SECURITY.md)
-- 行为准则：[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
-- 第三方组件与许可证：[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
-- 项目代码采用 [MIT License](LICENSE)；`vendor/` 中第三方组件保留各自许可证。
+播放时，区间索引按当前时间定位字幕。全库搜索用倒排索引找出包含关键词的字幕，再用 BM25 按相关性排序，索引按库版本缓存。仓库还提供手写的二叉堆、并查集、邻接表图、SimHash 局部敏感哈希（LSH）、多索引哈希（MIH）和时空索引实现。
 
-如果你发现了问题或有想增加的能力，欢迎在本仓库开 Issue 或提交 Pull Request。
+[架构说明](docs/architecture.md) · [数据结构与基准](docs/data-structures.md) · [浏览器扩展源码](extension/)
 
-## 🙏 致谢
+## 开发与测试
 
-- 灵感：BibiGPT 等 AI 音视频学习工具
-- 前端库：KaTeX、jsMind、Mind Elixir、regenerator
-- 视频制作：Video Knowledge Studio
-- 所有为本项目提交代码、测试和反馈的贡献者
+安装依赖后，在仓库根目录按需运行：
+
+```powershell
+npm test                  # 运行 Node.js 自动化测试
+npm run bench             # 比较数据结构性能
+python tests/verify.py    # 完整桌面验证，需要真实 Windows 桌面
+npm run package           # 打包 Windows x64 应用，输出到 build/
+```
+
+- **v0.1.0 测试记录** · 共 695 项，694 通过，0 失败，1 项因 Windows 无法创建符号链接而跳过。
+- **[Windows CI](.github/workflows/verify.yml)** · 安装 ffmpeg、ffprobe 和 PyMuPDF 后运行 `npm test`。完整桌面验证另行覆盖 Electron 交互、录屏和局域网 Web。
+- **[提交前检查](.githooks/pre-commit)** · 运行 `git config core.hooksPath .githooks` 启用，对暂存内容检查敏感文件、疑似密钥和 JavaScript 语法。
+
+## 贡献与支持
+
+欢迎在 [Issues](https://github.com/dan-jun/pianke/issues) 报告问题、提出建议，或阅读[贡献指南](CONTRIBUTING.md)后提交 Pull Request。复现问题时请提供系统版本、操作步骤和脱敏后的报错。安全漏洞请按[安全政策](SECURITY.md)私下报告。
+
+感谢每一位贡献代码、测试和反馈的朋友。感谢 BibiGPT 带来的产品灵感，以及 KaTeX、jsMind、Mind Elixir、regenerator 和 Video Knowledge Studio 等开源项目。
+
+[MIT 许可证](LICENSE) · [第三方组件与许可](THIRD_PARTY_NOTICES.md) · [行为准则](CODE_OF_CONDUCT.md) · [Star 历史](https://star-history.com/#dan-jun/pianke&Date)
